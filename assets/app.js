@@ -3,7 +3,7 @@
 
   // ====================================================================== constants
   // Must match version.json and the CACHE name in sw.js (tools/bump-version.sh updates all three).
-  const APP_VERSION = 'v20';
+  const APP_VERSION = 'v21';
   // Plain-language topics; each covers question kinds from the Quizlet decks.
   const TOPICS = [
     { id: 'names', label: 'Brand ↔ generic', kinds: ['brand', 'generic'] },
@@ -641,7 +641,7 @@
   const saved = store.get('settings', {});
   const settings = Object.assign({
     pages: [], topics: TOPIC_PRESETS[0].topics.slice(), selectAll: true, mode: 'learn', count: 25,
-    filter: 'all', autoscroll: true, matchType: 'names', labDay: null, cramMin: 30, cramFmt: 'mixed',
+    filter: 'all', autoscroll: true, matchType: 'names', labDay: null, cramMin: 30, cramFmt: 'mixed', planOff: [],
     source: 'pages', listId: null,   // study by PDF pages, or by one of the student's own drug lists
   }, saved);
   if (saved.kinds && !saved.topics) {   // settings from the deck/question-type version
@@ -698,8 +698,9 @@
   function pool(filter = settings.filter) {
     const ok = inScope();
     const kinds = topicKinds();
+    const fmtOk = settings.mode === 'learn' && settings.cramFmt === 'selectall' ? isList : () => true;
     const f = { all: () => true, due: isDue, missed: missedLast, new: c => stateOf(c) === 'new' }[filter] || (() => true);
-    return ALL.filter(c => ok(c) && kinds.has(c.k) && f(c));
+    return ALL.filter(c => ok(c) && kinds.has(c.k) && f(c) && fmtOk(c));
   }
   // Learn order: most-forgotten reviews first, then missed, then new; well-known cards last.
   function learnOrder(cards) {
@@ -1384,14 +1385,27 @@
     return i < 0 ? null : { q: QUIZZES[i], next: QUIZZES[i + 1] };
   }
   const quizCards = q => { const pages = new Set(q.pages); return ALL.filter(c => pages.has(c.page.page)); };
+  // The student can turn parts of the plan off: 'due' (reviews due) or a quiz page number (its new cards).
+  // With "Answer with: Select ALL" the plan keeps only list-answer questions.
   function todaysPlan() {
-    const due = learnOrder(ALL.filter(isDue));
+    const off = new Set(settings.planOff || []);
+    const fmtOk = c => settings.cramFmt !== 'selectall' || isList(c);
+    const due = off.has('due') ? [] : learnOrder(ALL.filter(c => isDue(c) && fmtOk(c)));
     const cur = currentQuiz();
     const toQuiz = cur ? daysBetween(today(), myDate(cur.q)) : 99;
     // Up to 20 new cards a day; in the last 2 days before the quiz, every unstudied quiz card.
     const fresh = cur && toQuiz <= 14
-      ? shuffle(quizCards(cur.q).filter(c => stateOf(c) === 'new' && TOPIC_PRESETS[0].topics.includes(c.topic))).slice(0, toQuiz <= 2 ? Infinity : NEW_PER_DAY) : [];
-    return { due, fresh, cards: [...due.slice(0, 60), ...fresh] };
+      ? shuffle(quizCards(cur.q).filter(c => !off.has(c.page.page) && fmtOk(c) && stateOf(c) === 'new' && TOPIC_PRESETS[0].topics.includes(c.topic))).slice(0, toQuiz <= 2 ? Infinity : NEW_PER_DAY) : [];
+    return { due, fresh, cards: [...due.slice(0, 60), ...fresh], cur };
+  }
+  function planPartsHtml(plan) {
+    const off = new Set(settings.planOff || []);
+    const dueAll = ALL.filter(isDue).length;
+    const parts = [`<button class="chip" data-planpart="due" aria-pressed="${!off.has('due')}">Reviews due <span class="count">${dueAll}</span></button>`];
+    if (plan.cur && daysBetween(today(), myDate(plan.cur.q)) <= 14 && plan.cur.q.pages.length <= 6) {
+      for (const n of plan.cur.q.pages) parts.push(`<button class="chip pagechip" style="--pc:${byPage[n].color}" data-planpart="${n}" aria-pressed="${!off.has(n)}">${esc(pageName(byPage[n]))}</button>`);
+    }
+    return `<div class="row planparts"><span class="note">Covers:</span>${parts.join('')}</div>`;
   }
   function bannerHtml() {
     const cur = currentQuiz();
@@ -1399,8 +1413,9 @@
     const planHtml = `<div class="plan">
       <div><p class="term-label">Today's plan</p>
       <p class="plan-text">${plan.due.length ? `<b>${plan.due.length}</b> review${plan.due.length === 1 ? '' : 's'} due` : 'No reviews due'}${plan.fresh.length ? ` · <b>${plan.fresh.length}</b> new card${plan.fresh.length === 1 ? '' : 's'} for ${esc(cur.q.label)}` : ''}</p></div>
-      <button class="primary" data-plan ${plan.cards.length ? '' : 'disabled'}>${plan.cards.length ? 'Start' : 'All done'}</button></div>`;
-    if (!cur) return `<section class="banner">${planHtml}</section>`;
+      <button class="primary" data-plan ${plan.cards.length ? '' : 'disabled'}>${plan.cards.length ? 'Start' : 'All done'}</button></div>`
+      + planPartsHtml(plan);
+    if (!cur) return `<section class="banner"><p class="note bannerlabel">Answer with:</p>${cramFmtSeg()}${planHtml}</section>`;
     const { q, next } = cur;
     const t = today();
     const date = myDate(q);
@@ -1435,8 +1450,6 @@
         <button class="secondary" data-bq="match">Match</button>
         <button class="secondary" data-bq="pdf">PDF pages</button>
       </div>
-      <p class="note bannerlabel">Cram answers with:</p>
-      ${cramFmtSeg()}
       <p class="note">Quiz ${days <= 0 ? 'today' : 'tomorrow'}: Cram works through the cards you don't know yet; Last look is a one-page list of your weakest cards to read right before the quiz.${days === 1 ? ' If you study tonight, sleep soon after: sleep shortly after learning helps you keep it.' : ''}</p>`
       : `<div class="actions">
         <button class="primary" data-bq="learn">Learn these pages</button>
@@ -1444,6 +1457,8 @@
         <button class="secondary" data-bq="match">Match</button>
         <button class="secondary" data-bq="pdf">PDF pages</button>
       </div>`}
+      <p class="note bannerlabel">Answer with (Today's plan, Learn and Cram):</p>
+      ${cramFmtSeg()}
       ${planHtml}
       ${next ? `<p class="note banner-next">After that: ${esc(next.label)} · ${fmtDay(next.start)} · ${next.pages.length > 6 ? 'cumulative' : next.pages.map(n => esc(pageName(byPage[n]))).join(', ')}</p>` : ''}
     </section>`;
@@ -1456,16 +1471,25 @@
       settings.pages = cur.q.pages.slice();
       saveSettings();
       const mode = b.dataset.bq;
-      if (mode === 'learn') startLearn(learnOrder(cards).slice(0, 25));
+      if (mode === 'learn') startLearn(learnOrder(cards.filter(c => settings.cramFmt !== 'selectall' || isList(c))).slice(0, 25));
       else if (mode === 'match') startMatch();
       else if (mode === 'cram') startCram(cards, cur.q);
       else if (mode === 'last') { leaveCurrent(); viewLastLook(cur.q); }
       else startSession(interleave(cards).slice(0, 25), mode);
     });
+    const redraw = () => { const y = window.scrollY; viewSetup(); window.scrollTo(0, y); };
     root.querySelectorAll('[data-seg="cramFmt"] button').forEach(b => b.onclick = () => {
       settings.cramFmt = b.dataset.val;
       saveSettings();
-      root.querySelectorAll('[data-seg="cramFmt"] button').forEach(x => x.setAttribute('aria-pressed', x.dataset.val === settings.cramFmt));
+      redraw();   // the plan's counts depend on it (Select ALL keeps only list answers)
+    });
+    root.querySelectorAll('[data-planpart]').forEach(b => b.onclick = () => {
+      const key = b.dataset.planpart === 'due' ? 'due' : +b.dataset.planpart;
+      const off = new Set(settings.planOff || []);
+      off.has(key) ? off.delete(key) : off.add(key);
+      settings.planOff = [...off];
+      saveSettings();
+      redraw();
     });
     root.querySelectorAll('[data-labday]').forEach(b => b.onclick = () => {
       settings.labDay = settings.labDay === b.dataset.labday ? null : b.dataset.labday;
@@ -1541,6 +1565,8 @@
         <div data-cramonly>
           <h2 style="margin-top:16px">Time you have</h2>
           <div class="seg" data-seg="cramMin">${[15, 30, 60, 90].map(m => `<button data-val="${m}" aria-pressed="${settings.cramMin === m}">${m} min</button>`).join('')}</div>
+        </div>
+        <div data-fmtrow>
           <h2 style="margin-top:16px">Answer with</h2>
           ${cramFmtSeg()}
           <p class="note" data-cramfmt-hint></p>
@@ -1565,6 +1591,8 @@
       const isCram = settings.mode === 'cram';
       $app.querySelector('[data-nonmatch]').hidden = isMatch || isCram;
       $app.querySelector('[data-cramonly]').hidden = !isCram;
+      $app.querySelector('[data-fmtrow]').hidden = !(isCram || settings.mode === 'learn');
+      $app.querySelector('[data-cramfmt-hint]').textContent = CRAM_HINT[settings.cramFmt];
       $app.querySelector('[data-matchonly]').hidden = !isMatch;
       $app.querySelector('[data-autoscroll-row]').hidden = settings.mode !== 'scroll';
       $app.querySelector('[data-modehint]').textContent = MODES.find(m => m.id === settings.mode).hint;
@@ -1646,9 +1674,11 @@
     $app.querySelectorAll('[data-seg]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.onclick = () => {
       const key = seg.dataset.seg;
       settings[key] = key === 'count' || key === 'cramMin' ? +b.dataset.val : b.dataset.val;
-      // the banner and step 3 both show the Cram answer chooser; keep every copy in sync
+      saveSettings();
+      // the answer chooser also changes Today's plan in the banner: draw the screen again in place
+      if (key === 'cramFmt') { const y = window.scrollY; viewSetup(); window.scrollTo(0, y); return; }
       $app.querySelectorAll(`[data-seg="${key}"] button`).forEach(x => x.setAttribute('aria-pressed', x.dataset.val === String(settings[key])));
-      saveSettings(); refresh();
+      refresh();
     }));
     $app.querySelector('[data-start]').onclick = () => {
       if (settings.mode === 'match') return startMatch();
@@ -1877,7 +1907,7 @@
     const kind = plan[step];
     // A list answer is always one checkbox per item, never a bundle of items as one choice
     // (bundled "complex" choices can be answered by recognizing a single item).
-    const fmt = kind === 'mc' ? (isList(c) ? 'multi' : 'mc') : recallFormat(c);
+    const fmt = learnFormat(c, kind);
     const hideCount = kind !== 'mc' && fmt === 'multi';
     const tag = kind === 'mc' ? (fmt === 'multi' ? 'Select all' : 'Multiple choice') : fmt === 'multi' ? 'Recall · select all' : fmt === 'written' ? 'Recall · type it' : 'Recall · check yourself';
     $app.innerHTML = `<div class="learnhead"><span class="term-label">${esc(L.title)} · round ${L.round}</span>${learnBar()}</div>
@@ -2045,12 +2075,20 @@
     { id: 'selectall', label: 'Select ALL' }, { id: 'written', label: 'Written' },
   ];
   const CRAM_HINT = {
-    mixed: 'Multiple choice the first time, then recall (typed or self-graded) the second time.',
+    mixed: 'Multiple choice the first time, then recall (typed or self-checked) the next times.',
     choice: 'Every question is multiple choice; list answers are checkboxes.',
     selectall: 'Only questions with a list answer (Select ALL and lists), answered with checkboxes.',
     written: 'Type the answer. List answers stay checkboxes; long answers: think of it, then check yourself.',
   };
   const isList = c => !!(c.items && c.items.length > 1);
+  // Learn and Today's plan follow the same "Answer with" setting as Cram. A list answer is always checkboxes.
+  function learnFormat(c, kind) {
+    const f = settings.cramFmt;
+    if (isList(c) || f === 'selectall') return 'multi';
+    if (kind === 'mc' || f === 'choice') return 'mc';
+    if (f === 'written') return formatFor(c, 'written');
+    return recallFormat(c);
+  }
   function cramFormat(item) {
     const c = item.c, f = settings.cramFmt;
     if (isList(c) || f === 'selectall') return 'multi';

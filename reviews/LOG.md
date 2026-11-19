@@ -49,3 +49,9 @@ Newest entries at the bottom. One entry per run.
 - Louis asked for a list labeled "OSCE Fall 2026". The PDF he mentioned did not arrive in the session; Drive holds `APC-III-Week-11-OSCE-Prep_2026.pdf` (Dr. Lahoud, October 26, 2026), whose "Possible Medications" slide has the same 19 lines as the screenshot sent earlier the same day.
 - `data/course-lists.json` holds the list (21 drugs); the app adds course lists to each student's lists once. Methylphenidate and dexmethylphenidate are both included because the slide writes "Methylphenidate (Focalin XR, Focalin)" and on the BDK list Focalin is dexmethylphenidate (p19); Louis can remove either.
 - Tests: all passed.
+
+## 2026-11-19 — Today's plan follows "Answer with" (requested by Louis)
+- Louis: Today's plan kept showing typed questions with no multiple-choice-only option. Cause: the plan starts a Learn session, and Learn's recall steps chose typed or self-check answers; the "Answer with" setting applied to Cram only.
+- The setting now applies to Today's plan, Learn and Cram, shows every day on the quiz banner, and shows in Study step 3 for Learn. Multiple choice: no typed or self-check questions; Select ALL: only list answers.
+- Today's plan has "Covers" chips: reviews due and each page of the next quiz can be turned off.
+- Tests: all passed (new tests/plan.js).

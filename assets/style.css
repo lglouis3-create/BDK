@@ -461,3 +461,7 @@ tr[data-i] { cursor: pointer; }
 .bdktable th, .bdktable td, .bdktable .act { color: #000; text-transform: none; letter-spacing: normal; font-size: inherit; }
 .bdktable thead th { font-size: 13px; }
 .bdktable .seeabove { margin-top: 4px; padding-left: 8px; border-left: 2px solid #000; font-size: .92em; }
+
+/* Today's plan: which parts it covers */
+.planparts { margin-top: 10px; gap: 6px; }
+.planparts .note { margin-right: 2px; }
