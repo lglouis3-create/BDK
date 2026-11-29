@@ -12,8 +12,14 @@ run('cram', async browser => {
   // ---- full session with a miss every 7th test
   await p.click('[data-bq="cram"]');
   let guesses = 0, tests = 0, lastPct = 0, backward = false, guessGraded = false;
-  for (let steps = 0; steps < 400; steps++) {
+  // Cram has no time limit: it holds every card not yet known. The test answers 150 screens, then finishes.
+  const total = +(await p.textContent('.qmeta span')).match(/of (\d+)/)[1];
+  const quizSet = await p.evaluate(() => window.__bdk.all().filter(c => [16, 26, 27].includes(c.page.page) && ['names', 'class', 'rx', 'ind', 'safety', 'notes'].includes(c.topic)).length);
+  check('Cram: holds every unknown card of the quiz (no time cut)', total === quizSet, { total, quizSet });
+  const firstPages = [];
+  for (let steps = 0; steps < 150; steps++) {
     if (await p.$('[data-last]')) break;
+    if (firstPages.length < 6) firstPages.push(+(await p.textContent('.pchip')).match(/^p(\d+)/)[1]);
     const pct = parseFloat(await p.$eval('.progress > div', d => d.style.width));
     if (pct < lastPct) backward = true;
     lastPct = pct;
@@ -34,7 +40,10 @@ run('cram', async browser => {
     }
     await p.keyboard.press('Enter');
   }
-  check('Cram: session ends on the summary', !!(await p.$('[data-last]')), (await p.textContent('.score')).trim());
+  check('Cram: pages take turns', new Set(firstPages).size >= 3, firstPages);
+  check('Cram: no time shown', !/min left/.test(await p.textContent('.qmeta')));
+  if (!(await p.$('[data-last]'))) await p.click('[data-quit]');
+  check('Cram: Finish ends on the summary', !!(await p.$('[data-last]')), (await p.textContent('.score')).trim());
   check('Cram: new cards open as an ungraded guess', guesses > 0 && !guessGraded, { guesses });
   check('Cram: progress bar never moves backward', !backward);
   await p.click('[data-last]');

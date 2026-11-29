@@ -465,3 +465,12 @@ tr[data-i] { cursor: pointer; }
 /* Today's plan: which parts it covers */
 .planparts { margin-top: 10px; gap: 6px; }
 .planparts .note { margin-right: 2px; }
+
+/* Every question for a quiz: seen counter and per-page list */
+.coverage { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.coverage .term-label { margin: 0 0 4px; }
+.cover-text { margin: 0 0 8px; }
+.coverpages { margin-top: 8px; }
+.coverpages summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.coverpages ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.coverpages li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; font-size: .92rem; }

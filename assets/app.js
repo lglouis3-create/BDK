@@ -3,7 +3,7 @@
 
   // ====================================================================== constants
   // Must match version.json and the CACHE name in sw.js (tools/bump-version.sh updates all three).
-  const APP_VERSION = 'v21';
+  const APP_VERSION = 'v22';
   // Plain-language topics; each covers question kinds from the Quizlet decks.
   const TOPICS = [
     { id: 'names', label: 'Brand ↔ generic', kinds: ['brand', 'generic'] },
@@ -15,10 +15,14 @@
     { id: 'org', label: 'Organisms (ID pages)', kinds: ['organism', 'sa-organism'] },
     { id: 'facts', label: 'One fact at a time', kinds: ['ek-which', 'ek-one'] },
   ];
+  // What preparing for a quiz covers: the quiz question types plus essential knowledge
+  // (key side effects with boxed warnings, and other notes). The single-fact questions stay optional.
+  const COVER_TOPICS = ['names', 'class', 'rx', 'ind', 'safety', 'notes'];
   const TOPIC_PRESETS = [
     { label: 'BDK quiz questions', topics: ['names', 'class', 'ind', 'rx'], hint: 'The five question types on the BDK quiz schedule: brand, generic, category, indication, classification.' },
     { label: 'Everything', topics: TOPICS.map(t => t.id) },
     { label: 'Safety only', topics: ['safety', 'notes', 'facts'] },
+    { label: 'Quiz prep (questions + essential knowledge)', topics: COVER_TOPICS.slice(), hint: 'Brand, generic, class, classification and indications, plus key side effects, boxed warnings and other notes.' },
     { label: 'One fact at a time', topics: ['facts'], hint: 'Each side effect, boxed warning and other note on its own: which drug has it, or which item belongs to a drug.' },
   ];
   const KIND_LABEL = {
@@ -641,7 +645,7 @@
   const saved = store.get('settings', {});
   const settings = Object.assign({
     pages: [], topics: TOPIC_PRESETS[0].topics.slice(), selectAll: true, mode: 'learn', count: 25,
-    filter: 'all', autoscroll: true, matchType: 'names', labDay: null, cramMin: 30, cramFmt: 'mixed', planOff: [],
+    filter: 'all', autoscroll: true, matchType: 'names', labDay: null, cramFmt: 'mixed', planOff: [],
     source: 'pages', listId: null,   // study by PDF pages, or by one of the student's own drug lists
   }, saved);
   if (saved.kinds && !saved.topics) {   // settings from the deck/question-type version
@@ -1385,6 +1389,37 @@
     return i < 0 ? null : { q: QUIZZES[i], next: QUIZZES[i + 1] };
   }
   const quizCards = q => { const pages = new Set(q.pages); return ALL.filter(c => pages.has(c.page.page)); };
+  const coverCards = q => quizCards(q).filter(c => COVER_TOPICS.includes(c.topic));
+  // Every question for a quiz, page by page in PDF order, then topic by topic, then drug by drug.
+  const KIND_ORDER = ['brand', 'generic', 'category', 'sa-category', 'classification', 'sa-classification', 'indication', 'sa-indication', 'ek-kse', 'ek-bw', 'ek-notes'];
+  const TOPIC_ORDER = TOPICS.map(t => t.id);
+  const coverOrder = cards => cards.slice().sort((a, b) => a.page.page - b.page.page
+    || TOPIC_ORDER.indexOf(a.topic) - TOPIC_ORDER.indexOf(b.topic)
+    || Math.min(...a.d) - Math.min(...b.d) || KIND_ORDER.indexOf(a.k) - KIND_ORDER.indexOf(b.k));
+  // Goes through the questions not seen yet (all of them again once every one has been seen), one at a time.
+  function startCover(cards) {
+    const unseen = cards.filter(c => stateOf(c) === 'new');
+    const list = coverOrder(unseen.length ? unseen : cards);
+    startSession(list, settings.cramFmt === 'written' ? 'written' : 'mc');
+  }
+  function coverageHtml(q) {
+    const cov = coverCards(q);
+    const seen = cov.filter(c => stateOf(c) !== 'new').length;
+    const left = cov.length - seen;
+    const rows = q.pages.map(n => {
+      const pc = cov.filter(c => c.page.page === n);
+      const ps = pc.filter(c => stateOf(c) !== 'new').length;
+      return `<li><span>${dot(byPage[n])}${esc(pageName(byPage[n]))}</span><span class="note">${ps} of ${pc.length}</span>
+        <button class="linkbtn" data-cover="${n}">${ps === pc.length ? 'Again' : `Go through ${pc.length - ps}`}</button></li>`;
+    }).join('');
+    return `<div class="coverage">
+      <p class="term-label">Every question for ${esc(q.label)}</p>
+      <p class="cover-text">Seen <b>${seen}</b> of ${cov.length} questions · quiz questions plus key side effects, boxed warnings and other notes</p>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${cov.length}" aria-valuenow="${seen}" aria-label="Questions seen"><div style="width:${cov.length ? (seen / cov.length) * 100 : 0}%"></div></div>
+      <div class="actions"><button class="primary" data-cover="all">${left ? `Go through every question (${left} left)` : 'Go through every question again'}</button></div>
+      <details class="coverpages"><summary>By page (${q.pages.length})</summary><ul>${rows}</ul></details>
+    </div>`;
+  }
   // The student can turn parts of the plan off: 'due' (reviews due) or a quiz page number (its new cards).
   // With "Answer with: Select ALL" the plan keeps only list-answer questions.
   function todaysPlan() {
@@ -1395,7 +1430,7 @@
     const toQuiz = cur ? daysBetween(today(), myDate(cur.q)) : 99;
     // Up to 20 new cards a day; in the last 2 days before the quiz, every unstudied quiz card.
     const fresh = cur && toQuiz <= 14
-      ? shuffle(quizCards(cur.q).filter(c => !off.has(c.page.page) && fmtOk(c) && stateOf(c) === 'new' && TOPIC_PRESETS[0].topics.includes(c.topic))).slice(0, toQuiz <= 2 ? Infinity : NEW_PER_DAY) : [];
+      ? shuffle(quizCards(cur.q).filter(c => !off.has(c.page.page) && fmtOk(c) && stateOf(c) === 'new' && COVER_TOPICS.includes(c.topic))).slice(0, toQuiz <= 2 ? Infinity : NEW_PER_DAY) : [];
     return { due, fresh, cards: [...due.slice(0, 60), ...fresh], cur };
   }
   function planPartsHtml(plan) {
@@ -1420,7 +1455,7 @@
     const t = today();
     const date = myDate(q);
     const quizDay = t >= date ? t : date;
-    const s = summarize(quizCards(q), quizDay);
+    const s = summarize(coverCards(q), quizDay);
     const days = daysBetween(t, date);
     const range = `${fmtDay(q.start)}–${fmtDay(q.until)}`;
     const mine = isLabWeek(q) && settings.labDay ? ' (your lab day)' : '';
@@ -1460,6 +1495,7 @@
       <p class="note bannerlabel">Answer with (Today's plan, Learn and Cram):</p>
       ${cramFmtSeg()}
       ${planHtml}
+      ${coverageHtml(q)}
       ${next ? `<p class="note banner-next">After that: ${esc(next.label)} · ${fmtDay(next.start)} · ${next.pages.length > 6 ? 'cumulative' : next.pages.map(n => esc(pageName(byPage[n]))).join(', ')}</p>` : ''}
     </section>`;
   }
@@ -1467,7 +1503,7 @@
     const cur = currentQuiz();
     root.querySelectorAll('[data-bq]').forEach(b => b.onclick = () => {
       if (b.dataset.bq === 'pdf') return go('browse', { quiz: QUIZZES.indexOf(cur.q), view: 'pdf' });
-      const cards = quizCards(cur.q).filter(c => settings.topics.includes(c.topic));
+      const cards = coverCards(cur.q);
       settings.pages = cur.q.pages.slice();
       saveSettings();
       const mode = b.dataset.bq;
@@ -1495,6 +1531,10 @@
       settings.labDay = settings.labDay === b.dataset.labday ? null : b.dataset.labday;
       saveSettings();
       go('setup');
+    });
+    root.querySelectorAll('[data-cover]').forEach(b => b.onclick = () => {
+      const n = b.dataset.cover;
+      startCover(n === 'all' ? coverCards(cur.q) : coverCards(cur.q).filter(c => c.page.page === +n));
     });
     const plan = root.querySelector('[data-plan]');
     if (plan) plan.onclick = () => startLearn(todaysPlan().cards, 'Today\'s plan');
@@ -1563,8 +1603,6 @@
           <label class="check" data-autoscroll-row style="margin-top:10px"><input type="checkbox" data-autoscroll ${settings.autoscroll ? 'checked' : ''}> Jump to the next question after answering</label>
         </div>
         <div data-cramonly>
-          <h2 style="margin-top:16px">Time you have</h2>
-          <div class="seg" data-seg="cramMin">${[15, 30, 60, 90].map(m => `<button data-val="${m}" aria-pressed="${settings.cramMin === m}">${m} min</button>`).join('')}</div>
         </div>
         <div data-fmtrow>
           <h2 style="margin-top:16px">Answer with</h2>
@@ -1613,7 +1651,7 @@
       if (isCram) {
         const plan = cramPlan(pool('all'));
         $app.querySelector('[data-avail]').textContent = scopeMsg() ? scopeMsg()
-          : plan.cards.length ? `${plan.cards.length} cards in ~${settings.cramMin} min${plan.skipped ? ` · skips ${plan.skipped} you know well` : ''}` : settings.cramFmt === 'selectall' ? 'No weak Select ALL cards here' : 'You know every card here well';
+          : plan.cards.length ? `${plan.cards.length} cards to work through${plan.skipped ? ` · skips ${plan.skipped} you know well` : ''}` : settings.cramFmt === 'selectall' ? 'No weak Select ALL cards here' : 'You know every card here well';
         $app.querySelector('[data-cramfmt-hint]').textContent = CRAM_HINT[settings.cramFmt];
         start.disabled = !plan.cards.length;
         return;
@@ -1673,7 +1711,7 @@
     $app.querySelector('[data-autoscroll]').onchange = e => { settings.autoscroll = e.target.checked; saveSettings(); };
     $app.querySelectorAll('[data-seg]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.onclick = () => {
       const key = seg.dataset.seg;
-      settings[key] = key === 'count' || key === 'cramMin' ? +b.dataset.val : b.dataset.val;
+      settings[key] = key === 'count' ? +b.dataset.val : b.dataset.val;
       saveSettings();
       // the answer chooser also changes Today's plan in the banner: draw the screen again in place
       if (key === 'cramFmt') { const y = window.scrollY; viewSetup(); window.scrollTo(0, y); return; }
@@ -2067,7 +2105,6 @@
   // For a quiz within hours: restudy helps more than testing at very short delays, and spacing
   // repetitions apart within the session (one big stack) beats short gaps. So: skip cards that
   // are already strong, show each unfamiliar card once, then test it at growing gaps.
-  const CRAM_SECONDS_PER_CARD = 30;   // about three short exposures per card
   // How Cram asks each card. Mixed: multiple choice first, then recall. A list answer is always
   // checkboxes (typing a whole list is not practical); a long answer in Written is self-graded.
   const CRAM_FORMATS = [
@@ -2104,10 +2141,20 @@
     const date = quizDate || t;
     const strong = c => recallOn(c, date) >= 0.9 && !missedLast(c);
     const weak = cards.filter(c => !strong(c));
-    const rank = c => (missedLast(c) ? 0 : stateOf(c) === 'new' ? 1 : 2) + recallOn(c, date);
-    const ordered = shuffle(weak).sort((a, b) => rank(a) - rank(b));
-    const fit = Math.max(5, Math.floor((settings.cramMin * 60) / CRAM_SECONDS_PER_CARD));
-    return { cards: ordered.slice(0, fit), skipped: cards.length - weak.length, more: Math.max(0, ordered.length - fit) };
+    // Missed cards first, then new ones, then the weakest of the rest; within each group the pages take
+    // turns, so no single page fills the session.
+    const tier = c => (missedLast(c) ? 0 : stateOf(c) === 'new' ? 1 : 2);
+    const ordered = [];
+    for (const t of [0, 1, 2]) {
+      const byPg = new Map();
+      for (const c of shuffle(weak.filter(c => tier(c) === t)).sort((a, b) => recallOn(a, date) - recallOn(b, date))) {
+        if (!byPg.has(c.page.page)) byPg.set(c.page.page, []);
+        byPg.get(c.page.page).push(c);
+      }
+      const lanes = [...byPg.keys()].sort((a, b) => a - b).map(k => byPg.get(k));
+      for (let i = 0; lanes.some(l => i < l.length); i++) for (const l of lanes) if (i < l.length) ordered.push(l[i]);
+    }
+    return { cards: ordered, skipped: cards.length - weak.length };
   }
   function startCram(cards, quiz) {
     startFresh();
@@ -2118,7 +2165,7 @@
       return { c, phase: look ? 'look' : 'test', wins: 0, tests: 0, need: (look ? 1 : 0) + 2, hw: 0, looked: false };
     });
     session = { kind: 'cram', mode: 'cram', queue, items: queue.slice(), total: queue.length, done: 0, missed: new Set(), results: [], quiz,
-      start: Date.now(), budget: settings.cramMin * 60 * 1000, skipped: plan.skipped, more: plan.more };
+      start: Date.now(), skipped: plan.skipped };
     renderCram();
   }
   function cramInsert(item, lag) {
@@ -2127,17 +2174,16 @@
   }
   function cramHead() {
     const S = session;
-    const left = Math.max(0, Math.round((S.budget - (Date.now() - S.start)) / 60000));
     const credit = S.items.reduce((a, i) => a + Math.min(i.hw, i.need) / i.need, 0);
     const redo = S.items.filter(i => S.missed.has(i.c) && i.wins < 2).length;
-    return `<div class="qmeta"><span>${S.done} of ${S.total} done${redo ? ` · <span class="redo">${redo} to redo</span>` : ''}</span><span>${left} min left</span><button class="linkbtn" data-quit>Finish</button></div>
+    return `<div class="qmeta"><span>${S.done} of ${S.total} done${redo ? ` · <span class="redo">${redo} to redo</span>` : ''}</span><button class="linkbtn" data-quit>Finish</button></div>
       <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((credit / S.total) * 100)}" aria-label="Cram progress"><div style="width:${((credit / S.total) * 100).toFixed(1)}%"></div></div>`;
   }
   function renderCram() {
     const S = session;
     setHere({ v: 'cram' });
     setNav('');
-    if (!S.queue.length || Date.now() - S.start > S.budget + 60000) return cramDone();
+    if (!S.queue.length) return cramDone();
     const item = S.queue.shift();
     S.cur = item;
     S.awaiting = true;
@@ -2202,7 +2248,7 @@
     $app.innerHTML = `<div class="card">
       <p class="term-label">Cram ${left ? 'stopped' : 'complete'}</p>
       <p class="score">${S.done} / ${S.total}</p>
-      <p class="note">cards done · ${S.missed.size} missed at least once${S.skipped ? ` · ${S.skipped} skipped because you know them well` : ''}${S.more ? ` · ${S.more} more weak cards did not fit the time` : ''}</p>
+      <p class="note">cards done · ${S.missed.size} missed at least once${S.skipped ? ` · ${S.skipped} skipped because you know them well` : ''}</p>
       <div class="actions">
         <button class="primary" data-last>Last look (${S.missed.size + left} cards)</button>
         ${left ? '<button class="secondary" data-resume>Keep going</button>' : ''}
@@ -2211,7 +2257,7 @@
       <p class="note">Right before the quiz, read the last-look sheet once: at very short delays, rereading helps as much as testing. ${S.quiz && daysBetween(today(), myDate(S.quiz)) === 1 ? 'Then sleep: sleep soon after studying helps you keep what you learned.' : ''}</p></div>`;
     $app.querySelector('[data-last]').onclick = () => leaveCurrent() || viewLastLook(S.quiz, uniq([...S.missed, ...S.queue.filter(i => i.wins < 2).map(i => i.c)]));
     const r = $app.querySelector('[data-resume]');
-    if (r) r.onclick = () => { S.start = Date.now(); S.budget = 15 * 60 * 1000; renderCram(); };
+    if (r) r.onclick = () => renderCram();
     $app.querySelector('[data-setup]').onclick = () => go('setup');
     window.scrollTo(0, 0);
   }

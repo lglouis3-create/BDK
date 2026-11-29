@@ -55,3 +55,10 @@ Newest entries at the bottom. One entry per run.
 - The setting now applies to Today's plan, Learn and Cram, shows every day on the quiz banner, and shows in Study step 3 for Learn. Multiple choice: no typed or self-check questions; Select ALL: only list answers.
 - Today's plan has "Covers" chips: reviews due and each page of the next quiz can be turned off.
 - Tests: all passed (new tests/plan.js).
+
+## 2026-11-29 — every question for the final (requested by Louis)
+- Review for the cumulative final (11/30): Cram covered at most 180 cards (90 min), the banner counted all 3,510 questions, and nothing led through every question.
+- Added "Every question for <quiz>" on the quiz banner: Seen X of N, a per-page list, and a pass through every unseen question page by page, topic by topic. The set is the quiz questions plus key side effects, boxed warnings and other notes (1,796 for the final). Today's plan, Cram and Learn from the banner use the same set; a "Quiz prep" preset selects it in Study.
+- Cram has no time limit (Louis): it holds every card not yet known, and pages take turns.
+- The daily review task is disabled since 2026-11-09 (its prompt since 2026-11-03: prepare pull requests only, never publish); left as is.
+- Tests: all passed (new tests/cover.js).
