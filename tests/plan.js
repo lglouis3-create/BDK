@@ -55,7 +55,7 @@ run('plan', async browser => {
   const n = t => +((t.match(/(\d+)\s+new card/) || [0, 0])[1]);
   check('Turning a page off removes its new cards', n(after) < n(before), { before, after });
   for (const k of parts) if (k !== '16') await p.click(`[data-planpart="${k}"]`);
-  check('Everything off: nothing to start', (await p.textContent('[data-plan]')).includes('All done'), await planText(p));
+  check('Everything off: nothing to start', (await p.textContent('[data-plan]')).includes('Nothing selected'), await planText(p));
   for (const k of parts) await p.click(`[data-planpart="${k}"]`);
   check('Turned back on: same plan as before', (await planText(p)) === before, await planText(p));
 

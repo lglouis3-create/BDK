@@ -923,7 +923,7 @@
   }
   function sourceBlock(c) {
     const ekCard = c.f === 'EssentialKnowledge' || c.k === 'ek-which' || c.k === 'ek-one';
-    const rows = c.d.length <= 2 ? c.d.map(i => rowCard(c.page, i, ekCard, c.k)).join('<hr>') : '';
+    const rows = c.d.length <= 2 ? c.d.map(i => rowCard(c.page, i, false, c.k)).join('<hr>') : '';
     let cmp = '';
     if (c.d.length === 1) {
       const d = c.page.drugs[c.d[0]];
@@ -1038,7 +1038,7 @@
         `<button class="opt" data-opt="${k}"><span class="key">${k + 1}</span><span>${answerHtml(o)}</span></button>`).join('')}</div>`;
     } else if (fmt === 'multi') {
       w.options = multiOptions(c);
-      body = `<p class="note">${opts.hideCount ? 'Select all that apply. Decide for each one: the number correct is not shown.' : `Select all that apply (${c.items.length} correct).`}</p>
+      body = `<p class="note" data-multinote>${opts.hideCount ? 'Select all that apply. Decide for each one: the number correct is not shown.' : `Select all that apply (${c.items.length} correct).`}</p>
         <div class="checks" role="group" aria-label="Select all that apply">${w.options.map((o, k) =>
           `<label class="opt check-opt" data-copt="${k}"><input type="checkbox" value="${k}"><span class="key">${k + 1}</span><span>${esc(o)}</span></label>`).join('')}</div>
         <div class="actions"><button class="primary" data-submit>Check answer</button></div>`;
@@ -1097,7 +1097,7 @@
         if (w.answered) return;
         const correct = new Set(c.items);
         const chosen = [...el.querySelectorAll('[data-copt] input')].filter(i => i.checked).map(i => w.options[+i.value]);
-        if (!chosen.length) { el.querySelector('.note').textContent = opts.hideCount ? 'Select at least one.' : `Select at least one (${c.items.length} correct).`; return; }
+        if (!chosen.length) { el.querySelector('[data-multinote]').textContent = opts.hideCount ? 'Select at least one.' : `Select at least one (${c.items.length} correct).`; return; }
         let right = 0, extra = 0;
         el.querySelectorAll('[data-copt]').forEach(l => {
           const o = w.options[+l.dataset.copt];
@@ -1176,7 +1176,8 @@
   const trail = [];
   const backBtn = document.querySelector('[data-back]');
   const trailBar = document.querySelector('[data-trailbar]');
-  function setHere(h) { here = h; updateBack(); }
+  const WIDE = new Set(['browse', 'compare', 'term', 'listpage']);   // tables: use an iPad's width
+  function setHere(h) { here = h; $app.classList.toggle('wide', WIDE.has(h.v)); updateBack(); }
   function stopSession(s) { if (s && s.io) s.io.disconnect(); if (s && s.timer) clearInterval(s.timer); }
   // the paused session still in progress, if any
   const pausedAt = () => { for (let i = trail.length - 1; i >= 0; i--) if (trail[i].session && SESSION_SCREENS.has(trail[i].here.v)) return i; return -1; };
@@ -1217,8 +1218,12 @@
   // Starting a new session: older paused sessions are dropped, and the Study screen goes on the trail.
   let restoring = false;   // drawing a screen again (Back, refresh): nothing new goes on the trail
   function startFresh() {
+    const pi = restoring ? -1 : pausedAt();
+    if (pi >= 0 && (trail[pi].session.results || []).length
+      && !confirm(`You have paused ${sessionName(trail[pi].session)} with ${trail[pi].session.results.length} answers. Start this and end them? Your answers so far are saved.`)) return false;
     dropTrailSessions();
     if (!restoring && !session && !SESSION_SCREENS.has(here.v)) leaveCurrent(); else endSession();
+    return true;
   }
   function restoreEntry(e) {
     endSession();
@@ -1249,7 +1254,8 @@
     ({ setup: viewSetup, progress: viewProgress, browse: viewBrowse, compare: viewCompare }[view] || viewSetup)(arg);
     window.scrollTo(0, 0);
   }
-  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  try { history.scrollRestoration = 'manual'; } catch (e) { /* older browsers */ }
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => (here.v === b.dataset.go ? window.scrollTo({ top: 0, behavior: 'smooth' }) : go(b.dataset.go)));
   // any "Compare" link anywhere in the app
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-compare]');
@@ -1374,7 +1380,7 @@
     <div class="row"><button class="primary" data-update-now type="button">Refresh</button><button class="secondary" data-update-later type="button">Later</button></div></div>`;
   document.body.appendChild(updateCard);
   updateCard.querySelector('[data-update-now]').onclick = () => { saveSpot(); location.reload(); };
-  updateCard.querySelector('[data-update-later]').onclick = () => { updateCard.hidden = true; laterFor = Date.now(); };
+  updateCard.querySelector('[data-update-later]').onclick = () => { updateCard.hidden = true; laterFor = Date.now(); document.documentElement.style.removeProperty('--update-h'); };
   let laterFor = 0;
   async function checkForUpdate() {
     if (Date.now() - laterFor < 60 * 60 * 1000) return;   // "Later" hides the card for an hour
@@ -1382,7 +1388,10 @@
       const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) return;
       const { v } = await r.json();
-      if (v && v !== APP_VERSION) updateCard.hidden = false;
+      if (v && v !== APP_VERSION) {
+        updateCard.hidden = false;
+        document.documentElement.style.setProperty('--update-h', updateCard.offsetHeight + 'px');
+      }
     } catch (e) { /* offline */ }
   }
 
@@ -1426,6 +1435,7 @@
   }
   // The student can turn parts of the plan off: 'due' (reviews due) or a quiz page number (its new cards).
   // With "Answer with: Select ALL" the plan keeps only list-answer questions.
+  const PLAN_SESSION = 50;   // cards per Today's plan session; the rest stay in the plan for the next Start
   function todaysPlan() {
     const off = new Set(settings.planOff || []);
     const fmtOk = c => settings.cramFmt !== 'selectall' || isList(c);
@@ -1452,7 +1462,7 @@
     const planHtml = `<div class="plan">
       <div><p class="term-label">Today's plan</p>
       <p class="plan-text">${plan.due.length ? `<b>${plan.due.length}</b> review${plan.due.length === 1 ? '' : 's'} due` : 'No reviews due'}${plan.fresh.length ? ` · <b>${plan.fresh.length}</b> new card${plan.fresh.length === 1 ? '' : 's'} for ${esc(cur.q.label)}` : ''}</p></div>
-      <button class="primary" data-plan ${plan.cards.length ? '' : 'disabled'}>${plan.cards.length ? 'Start' : 'All done'}</button></div>`
+      <button class="primary" data-plan ${plan.cards.length ? '' : 'disabled'}>${plan.cards.length > PLAN_SESSION ? `Start next ${PLAN_SESSION}` : plan.cards.length ? "Start today's plan" : (settings.planOff || []).length ? 'Nothing selected' : 'All done'}</button></div>`
       + planPartsHtml(plan);
     if (!cur) return `<section class="banner"><p class="note bannerlabel">Answer with:</p>${cramFmtSeg()}${planHtml}</section>`;
     const { q, next } = cur;
@@ -1541,7 +1551,7 @@
       startCover(n === 'all' ? coverCards(cur.q) : coverCards(cur.q).filter(c => c.page.page === +n));
     });
     const plan = root.querySelector('[data-plan]');
-    if (plan) plan.onclick = () => startLearn(todaysPlan().cards, 'Today\'s plan');
+    if (plan) plan.onclick = () => startLearn(todaysPlan().cards.slice(0, PLAN_SESSION), 'Today\'s plan');
   }
 
   // mastery bar: one hue, light -> dark = not studied -> mastered
@@ -1569,7 +1579,8 @@
     $app.innerHTML = `
       ${bannerHtml()}
       ${homeCard(true)}
-      <h1 class="h-study">Study</h1>
+      <div class="builder">
+      <h1 class="h-study">Build your own session</h1>
       <div class="card">
         <h2><span class="stepnum">1</span>What to study</h2>
         <div class="seg" data-seg-source><button data-val="pages" aria-pressed="${settings.source !== 'list'}">PDF pages</button><button data-val="list" aria-pressed="${settings.source === 'list'}">My drug lists</button></div>
@@ -1623,11 +1634,14 @@
       <div class="startbar">
         <span class="note" data-avail></span>
         <button class="primary" data-start>Start</button>
+      </div>
       </div>`;
 
     wireBanner($app);
     wireHome($app);
     const refresh = () => {
+      $app.querySelector('[data-start]').textContent = `Start ${MODES.find(m => m.id === settings.mode).label}`;
+      markQuiz();
       const isMatch = settings.mode === 'match';
       $app.querySelector('[data-topics-card]').hidden = isMatch;
       const isCram = settings.mode === 'cram';
@@ -1677,6 +1691,10 @@
           : n ? `${shown} ${unit} (of ${n})` : settings.filter === 'due' ? 'Nothing due on these pages' : 'No cards match';
       start.disabled = !n;
     };
+    const markQuiz = () => $app.querySelectorAll('[data-quiz]').forEach(b => {
+      const pg = QUIZZES[+b.dataset.quiz].pages;
+      b.setAttribute('aria-pressed', settings.source !== 'list' && pg.length === settings.pages.length && pg.every(n => settings.pages.includes(n)));
+    });
     const setPages = ids => {
       settings.pages = ids;
       saveSettings();
@@ -1733,7 +1751,7 @@
 
   // ====================================================================== Test / Written / Flashcards
   function startSession(cards, mode) {
-    startFresh();
+    if (!startFresh()) return;
     if (!cards.length) return go('setup');
     if (mode === 'scroll') return startScroll(cards);
     if (mode === 'learn') return startLearn(cards);
@@ -1743,8 +1761,8 @@
     session = { kind: 'classic', mode, queue: cards.slice(), i: 0, results: [] };
     renderClassic();
   }
-  function progressHeader(done, total, right) {
-    return `<div class="qmeta"><span>${Math.min(done + 1, total)} of ${total}</span><span>${right} correct</span></div>
+  function progressHeader(done, total, right, quit = false) {
+    return `<div class="qmeta"><span>${Math.min(done + 1, total)} of ${total}</span><span>${right} correct</span>${quit ? '<button class="linkbtn" data-quit>End</button>' : ''}</div>
       <div class="progress"><div style="width:${(done / total) * 100}%"></div></div>`;
   }
   function renderClassic() {
@@ -1754,9 +1772,8 @@
     const c = session.queue[session.i];
     if (session.mode === 'flash') return renderFlash(c);
     const right = session.results.filter(r => r.ok).length;
-    $app.innerHTML = `${progressHeader(session.i, session.queue.length, right)}
-      <div class="card" data-q></div>
-      <div class="actions"><button class="secondary" data-quit>End</button></div>`;
+    $app.innerHTML = `${progressHeader(session.i, session.queue.length, right, true)}
+      <div class="card" data-q></div>`;
     $app.querySelector('[data-quit]').onclick = viewResults;
     session.awaiting = true;
     active = mountQuestion($app.querySelector('[data-q]'), c, formatFor(c, session.mode), (ok, given) => {
@@ -1881,7 +1898,7 @@
   // (multiple choice, then recall twice, spaced apart by other cards); a card you already
   // know needs one recall. A miss sends the card back to multiple choice later in the round.
   function startLearn(cards, title = 'Learn') {
-    startFresh();
+    if (!startFresh()) return;
     if (!cards.length) return go('setup');
     session = {
       kind: 'learn', title, cards: uniq(cards), waiting: uniq(cards), work: [], step: new Map(), plan: new Map(), need: new Map(), hw: new Map(),
@@ -2073,6 +2090,9 @@
       if (r.ok) byKind[k].r++;
     }
     const mode = session.mode;
+    // questions not reached yet (Test, Written, Flashcards and the every-question pass)
+    const doneI = session.kind === 'classic' ? session.i + (session.awaiting === false && mode !== 'flash' ? 1 : 0) : 0;
+    const leftN = session.kind === 'classic' ? session.queue.length - doneI : 0;
     $app.innerHTML = `
       <div class="card">
         <p class="term-label">Your score</p>
@@ -2080,7 +2100,8 @@
         <p class="note">${right} of ${results.length} correct on the first try</p>
         ${results.length ? `<div class="kindbars">${Object.entries(byKind).sort((a, b) => a[1].r / a[1].n - b[1].r / b[1].n).map(([k, v]) => barRow(k, v.r, v.n)).join('')}</div>` : ''}
         <div class="actions">
-          ${missed.length ? '<button class="primary" data-retry>Learn the missed cards</button>' : ''}
+          ${leftN > 0 ? `<button class="primary" data-keep>Keep going (${leftN} left)</button>` : ''}
+          ${missed.length ? `<button class="${leftN > 0 ? 'secondary' : 'primary'}" data-retry>Learn the missed cards</button>` : ''}
           <button class="secondary" data-again>New set, same settings</button>
           <button class="secondary" data-setup>Change settings</button>
         </div>
@@ -2089,6 +2110,8 @@
         <li><div class="q">${esc(r.c.q)}</div>
           ${r.given ? `<div class="you">You: ${esc(r.given)}</div>` : ''}
           <div class="right">Answer: ${answerHtml(r.c.a, r.c)}</div></li>`).join('')}</ul></div>` : ''}`;
+    const keep = $app.querySelector('[data-keep]');
+    if (keep) keep.onclick = () => { session.i = doneI; session.awaiting = true; renderClassic(); window.scrollTo(0, 0); };
     const retry = $app.querySelector('[data-retry]');
     if (retry) retry.onclick = () => startLearn(shuffle(missed.map(r => r.c)), 'Missed cards');
     $app.querySelector('[data-again]').onclick = () => {
@@ -2161,7 +2184,7 @@
     return { cards: ordered, skipped: cards.length - weak.length };
   }
   function startCram(cards, quiz) {
-    startFresh();
+    if (!startFresh()) return;
     const plan = cramPlan(cards, quiz ? myDate(quiz) : null);
     if (!plan.cards.length) return go('setup');
     const queue = plan.cards.map(c => {
@@ -2303,7 +2326,7 @@
     return PAGES.filter(p => pages.has(p.page)).flatMap(p => p.drugs).filter(matchPair);
   }
   function startMatch() {
-    startFresh();
+    if (!startFresh()) return;
     setHere({ v: 'match' });
     const cands = shuffle(matchCandidates());
     // 6 pairs, no two sharing a left or right text (so every pair is unambiguous)
@@ -2449,8 +2472,11 @@
     $app.querySelectorAll('[data-pickpage]').forEach(b => b.onclick = () => { store.set('comparePage', +b.dataset.pickpage); rerender(); });
     $app.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
       const r = b.dataset.toggle;
+      const before = b.getBoundingClientRect().top;
       compareSel = compareSel.includes(r) ? compareSel.filter(x => x !== r) : [...compareSel, r].slice(-5);
       rerender();
+      const again = $app.querySelector(`[data-toggle="${r}"]`);
+      if (again) window.scrollBy(0, again.getBoundingClientRect().top - before);
     });
     $app.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => { compareSel = compareSel.filter(x => x !== b.dataset.remove); rerender(); });
     const clear = $app.querySelector('[data-clear]');
@@ -2681,11 +2707,16 @@
     }
     const body = $app.querySelector('[data-body]');
     const render = term => {
-      const tq = term.trim().toLowerCase();
+      const flat = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const tq = flat(term);
+      const words = tq.split(' ').filter(Boolean);
+      const hit = d => {
+        const hay = flat([d.generic, d.brand, d.category, d.classification, d.indication, d.activity, d.essential].join(' '));
+        return words.every(w => hay.includes(w)) || hay.replace(/ /g, '').includes(tq.replace(/ /g, ''));
+      };
       let html = '';
       for (const p of tq ? PAGES : shown) {   // a search looks at every page, not only the chosen quiz's
-        const rows = p.drugs.filter(d => !tq || [d.generic, d.brand, d.category, d.classification,
-          d.indication, d.activity, d.essential].some(v => (v || '').toLowerCase().includes(tq)));
+        const rows = p.drugs.filter(d => !tq || hit(d));
         if (!rows.length) continue;
         html += `<section class="pagetable" id="pg${p.page}"><h2 class="pagehead" style="--pc:${p.color}">${esc(p.title)} <span class="ed">p${p.page}</span></h2>
           <div class="table-wrap"><table><thead><tr><th class="k-cat">Pharmacologic category</th><th>Generic</th><th>Brand</th><th>Class.</th><th class="k-ind">Common indications</th></tr></thead><tbody>

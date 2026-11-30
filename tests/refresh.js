@@ -15,6 +15,7 @@ async function refresh(p) {
 run('refresh', async browser => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'America/Chicago' });
   const p = await ctx.newPage();
+  p.on('dialog', d => d.accept());
   const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await p.clock.setFixedTime(QUIZ_DAY);
   // pretend a newer version is published

@@ -483,3 +483,39 @@ tr[data-i] { cursor: pointer; }
 .sharerow { margin: 10px 0; }
 .telltable th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: .86rem; color: var(--text); min-width: 150px; max-width: 190px; }
 .telltable ul { margin: 0; padding-left: 16px; }
+
+/* ---- usability pass 2026-11-30 ---- */
+html { scroll-padding-bottom: 84px; }
+/* touch targets */
+.topbar nav button, .backbtn, .topbar .brand, .themebtn { min-height: 44px; min-width: 44px; }
+.backbtn { color: var(--text); }
+.linkbtn { min-height: 44px; display: inline-flex; align-items: center; padding: 8px 8px; }
+.chip { min-height: 40px; }
+.jump button.pchip { min-height: 40px; min-width: 40px; }
+details > summary { padding: 8px 0; }
+.trailbar { top: 61px; }
+.scrollhead { top: 60px; }
+/* tables use an iPad's width */
+main.wide { max-width: min(1180px, 100%); }
+/* Next / Continue stays in reach after an answer */
+[data-after]:not(:empty) { position: sticky; bottom: var(--update-h, 0px); z-index: 4; background: var(--surface); margin: 10px -4px 0; padding: 8px 4px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+[data-after] .actions { margin-top: 4px; }
+[data-after] .note { margin: 0 0 4px; }
+@media (max-width: 600px) { [data-after] .actions .primary { flex: 1 1 100%; } }
+/* the update card reserves its space */
+main { padding-bottom: calc(72px + var(--update-h, 0px)); }
+.startbar, .termpop { bottom: var(--update-h, 0px); }
+/* phone: each drug is a block, not a 640px-wide row */
+@media (max-width: 600px) {
+  .pagetable table { min-width: 0; }
+  .pagetable thead { display: none; }
+  .pagetable table, .pagetable tbody, .pagetable tr, .pagetable td { display: block; width: auto; }
+  .pagetable tr[data-ref] { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .pagetable tr[data-ref] td { border: 0; padding: 1px 0; }
+  .pagetable tr[data-ref] td:empty { display: none; }
+  .pagetable tr[data-ref] td:nth-child(2) { font-weight: 700; font-size: 1rem; }
+  .pagetable tr[data-ref] td:nth-child(3)::before { content: "Brand: "; color: var(--muted); }
+  .pagetable tr[data-ref] td:nth-child(4)::before { content: "Classification: "; color: var(--muted); }
+  .pagetable tr[data-ref] td:nth-child(5)::before { content: "Indications: "; color: var(--k-ind); }
+  .pagetable tr.detail td { padding: 0 12px 10px; border-bottom: 1px solid var(--border); }
+}
