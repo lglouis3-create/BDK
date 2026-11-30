@@ -62,3 +62,8 @@ Newest entries at the bottom. One entry per run.
 - Cram has no time limit (Louis): it holds every card not yet known, and pages take turns.
 - The daily review task is disabled since 2026-11-09 (its prompt since 2026-11-03: prepare pull requests only, never publish); left as is.
 - Tests: all passed (new tests/cover.js).
+
+## 2026-11-30 — List: page numbers scroll; tap a term (requested by Louis)
+- Bug: the List tab's page-number chips were #links; the fragment change fired the Back handling and sent the student to Study. They are now buttons that scroll to the page, and Back ignores a fragment change that is not its own.
+- New: tap a category (table, or under a page in PDF pages), or an indication or key side effect in an opened row, to see every drug sharing it, with shared and own items split, similar terms, compare, learn and save-as-list.
+- Tests: all passed (new tests/terms.js). A usability audit is running; its fixes follow separately.

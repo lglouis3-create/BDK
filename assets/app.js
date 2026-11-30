@@ -3,7 +3,7 @@
 
   // ====================================================================== constants
   // Must match version.json and the CACHE name in sw.js (tools/bump-version.sh updates all three).
-  const APP_VERSION = 'v22';
+  const APP_VERSION = 'v23';
   // Plain-language topics; each covers question kinds from the Quizlet decks.
   const TOPICS = [
     { id: 'names', label: 'Brand ↔ generic', kinds: ['brand', 'generic'] },
@@ -1231,7 +1231,10 @@
     else { restoring = true; try { showScreen(e.here); } finally { restoring = false; } }
     requestAnimationFrame(() => window.scrollTo(0, e.y));
   }
+  let lastHash = location.hash;
   window.addEventListener('popstate', ev => {
+    if (location.hash !== lastHash && !ev.state) { lastHash = location.hash; return; }   // an in-page #link, not Back
+    lastHash = location.hash;
     const target = (ev.state && ev.state.bdk) || 0;
     // a back gesture in the middle of a session pauses it, so "Back to your ..." can return to it
     const keep = session && SESSION_SCREENS.has(here.v) ? entryOfCurrent() : null;
@@ -1332,6 +1335,7 @@
       case 'browse': return viewBrowse();
       case 'mylist': return viewMyList(h.id);
       case 'listpage': return viewListPage(h.id);
+      case 'term': return viewTerm(h.kind, h.term);
       default: return viewSetup();
     }
   }
@@ -2650,7 +2654,7 @@
       <div class="row listquiz">${quizChip(-1, 'All pages')}${QUIZZES.map((q, i) => quizChip(i, q.label + (q === (cur && cur.q) ? ' · next' : ''), q.pages.length > 6 ? '' : [...q.pages].sort((a, b) => a - b).join(', '))).join('')}</div>
       ${getLists().length ? `<div class="row listquiz"><span class="note">My drug lists:</span>${getLists().map(l => `<button class="chip" data-openlist="${l.id}">${esc(l.name)} <span class="count">${l.refs.length}</span></button>`).join('')}</div>` : ''}
       <div class="seg listview" data-listview><button data-val="table" aria-pressed="${view === 'table'}">Table</button><button data-val="pdf" aria-pressed="${view === 'pdf'}">PDF pages</button></div>
-      <div class="jump">${shown.map(p => `<a href="#pg${p.page}" class="pchip" style="--pc:${p.color}">${p.page}</a>`).join('')}</div>
+      <div class="jump">${shown.map(p => `<button type="button" class="pchip" data-jump="${p.page}" style="--pc:${p.color}" aria-label="Go to page ${p.page}">${p.page}</button>`).join('')}</div>
       ${view === 'table' ? '<input class="search" data-q type="search" placeholder="Search generic, brand, category, indication…" aria-label="Search"><p class="note">Tap a row for essential knowledge.</p>' : '<p class="note">The pages as they appear in the PDF. Pinch to zoom, or tap a page to open it full size.</p>'}
       <div data-body></div>
       <div class="card" style="margin-top:20px">
@@ -2661,12 +2665,17 @@
       </div>`;
     $app.querySelectorAll('[data-listquiz]').forEach(b => b.onclick = () => viewBrowse({ quiz: +b.dataset.listquiz }));
     $app.querySelectorAll('[data-listview] button').forEach(b => b.onclick = () => viewBrowse({ view: b.dataset.val }));
+    $app.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => {
+      const el = document.getElementById('pg' + b.dataset.jump);
+      if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70);   // below the sticky top bar
+    });
     $app.querySelectorAll('[data-openlist]').forEach(b => b.onclick = () => { leaveCurrent(); viewListPage(b.dataset.openlist); window.scrollTo(0, 0); });
     if (view === 'pdf') {
       $app.querySelector('[data-body]').innerHTML = shown.map(p => {
         const [w, h] = PAGE_IMG[p.page] || [1636, 1200];
         return `<section class="pagetable" id="pg${p.page}"><h2 class="pagehead" style="--pc:${p.color}">${esc(p.title)} <span class="ed">p${p.page}</span></h2>
-          <a class="pdfpage" href="pages/p${p.page}.webp" target="_blank" rel="noopener"><img src="pages/p${p.page}.webp" width="${w}" height="${h}" loading="lazy" alt="PDF page ${p.page}: ${esc(p.title)}"></a></section>`;
+          <a class="pdfpage" href="pages/p${p.page}.webp" target="_blank" rel="noopener"><img src="pages/p${p.page}.webp" width="${w}" height="${h}" loading="lazy" alt="PDF page ${p.page}: ${esc(p.title)}"></a>
+          <div class="row pageterms"><span class="note">Tap a category to see every drug in it:</span>${uniq(p.drugs.map(d => d.facts.cat).filter(Boolean)).map(c => lookupBtn('cat', c, 'chip')).join('')}</div></section>`;
       }).join('');
       return;
     }
@@ -2680,7 +2689,7 @@
         if (!rows.length) continue;
         html += `<section class="pagetable" id="pg${p.page}"><h2 class="pagehead" style="--pc:${p.color}">${esc(p.title)} <span class="ed">p${p.page}</span></h2>
           <div class="table-wrap"><table><thead><tr><th class="k-cat">Pharmacologic category</th><th>Generic</th><th>Brand</th><th>Class.</th><th class="k-ind">Common indications</th></tr></thead><tbody>
-          ${rows.map(d => `<tr data-ref="${d.ref}" tabindex="0"><td>${esc(d.category)}</td><td>${esc(d.generic)}</td>
+          ${rows.map(d => `<tr data-ref="${d.ref}" tabindex="0"><td>${d.facts.cat ? lookupBtn('cat', d.facts.cat, 'termlink', d.category) : esc(d.category)}</td><td>${esc(d.generic)}</td>
             <td>${esc(d.brand)}</td><td>${esc(d.classification || '')}</td><td>${gloss(d.indication)}${d.activity ? `<div class="act">Activity against: ${esc(d.activity)}</div>` : ''}</td></tr>`).join('')}
           </tbody></table></div>${p.legend ? `<p class="legend">${esc(p.legend)}</p>` : ''}</section>`;
       }
@@ -2692,6 +2701,7 @@
       const d = drugByRef(tr.dataset.ref);
       const mates = classmates(d);
       tr.insertAdjacentHTML('afterend', `<tr class="detail"><td colspan="5"><div class="detailin">${ekHtml(d) || '<p class="note">No essential knowledge listed.</p>'}
+        ${shareHtml(d)}
         ${mates.length > 1 ? `<button class="linkbtn" data-compare="${mates.slice(0, 5).map(x => x.ref).join(',')}">Compare the ${mates.length} drugs in this class</button>` : ''}</div></td></tr>`);
     };
     body.onclick = e => { const tr = e.target.closest('tr[data-ref]'); if (tr && !e.target.closest('button')) toggleRow(tr); };
@@ -2699,6 +2709,87 @@
     const input = $app.querySelector('[data-q]');
     input.oninput = () => render(input.value);
     render('');
+  }
+
+  // ====================================================================== tap a term: every drug that shares it
+  // kind: 'cat' (pharmacologic category), 'ind' (indication), 'kse' (key side effect). Matching ignores a
+  // leading route or qualifier ("PO: ", "(IV) ") and letter case; the wording shown is the PDF's.
+  const TERM_KINDS = { cat: 'Pharmacologic category', ind: 'Common indication', kse: 'Key side effect' };
+  const termKey = x => stripQual(String(x)).replace(/^[A-Za-z/, ]{1,24}:\s+/, '').trim().toLowerCase();
+  const termsOf = (d, kind) => (kind === 'cat' ? (d.facts.cat ? [d.facts.cat] : []) : d.facts[kind] || []);
+  const lookupBtn = (kind, term, cls = 'chip', text = term) =>
+    `<button type="button" class="${cls}" data-lookup="${kind}" data-lookup-term="${esc(term)}">${esc(text)}</button>`;
+  const CAT_STOP = new Set(['inhibitor', 'agonist', 'antagonist', 'blocker', 'agent', 'receptor', 'analog', 'derivative', 'selective', 'combination',
+    'and', 'the', 'with', 'non', 'type', 'generation', 'first', 'second', 'third', 'fourth', 'acting', 'long', 'short']);
+  const catTokens = x => new Set(x.toLowerCase().replace(/\d+/g, ' ').split(/[^a-z]+/).filter(t => t.length > 3 && !CAT_STOP.has(t)));
+  function similarTerms(kind, term) {
+    const key = termKey(term);
+    const all = new Map();   // key -> { text, n }
+    for (const d of PAGES.flatMap(p => p.drugs)) for (const t of uniq(termsOf(d, kind).map(termKey))) {
+      if (t === key || /^(no major side effects|see above|see individual)/.test(t)) continue;
+      const e = all.get(t) || { text: stripQual(termsOf(d, kind).find(x => termKey(x) === t)), n: 0 };
+      e.n++;
+      all.set(t, e);
+    }
+    const mine = catTokens(key);
+    const close = ([t]) => (kind === 'cat' ? [...catTokens(t)].some(w => mine.has(w)) : looksAlike(t, key));
+    return [...all].filter(close).map(([, e]) => e).sort((a, b) => b.n - a.n).slice(0, 12);
+  }
+  function shareHtml(d) {
+    const chips = [...d.facts.ind.map(t => lookupBtn('ind', t)), ...d.facts.kse.filter(t => !noFact(t)).map(t => lookupBtn('kse', t))];
+    return chips.length ? `<div class="sharerow"><p class="note">Tap an indication or side effect to see every drug that shares it:</p><div class="row">${chips.join('')}</div></div>` : '';
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-lookup]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    leaveCurrent();
+    viewTerm(b.dataset.lookup, b.dataset.lookupTerm);
+    window.scrollTo(0, 0);
+  }, true);
+  function viewTerm(kind, term) {
+    setHere({ v: 'term', kind, term });
+    setNav('browse');
+    const key = termKey(term);
+    const ds = PAGES.flatMap(p => p.drugs).filter(d => termsOf(d, kind).some(t => termKey(t) === key));
+    const similar = similarTerms(kind, term);
+    // what the whole group shares, and what each drug has that the group does not all share
+    const COLS = [['cat', 'Category'], ['ind', 'Indications'], ['kse', 'Key side effects'], ['bw', 'Boxed warnings']];
+    const listOf = (d, k) => (k === 'cat' ? (d.facts.cat ? [d.facts.cat] : []) : (d.facts[k] || []).filter(t => !noFact(t)));
+    const shared = {};
+    for (const [k] of COLS) shared[k] = ds.length > 1 ? listOf(ds[0], k).filter(t => ds.every(d => listOf(d, k).some(x => termKey(x) === termKey(t)))) : [];
+    const isShared = (k, t) => shared[k].some(x => termKey(x) === termKey(t));
+    const SHOWN = COLS.filter(([k]) => ds.some(d => listOf(d, k).some(t => !isShared(k, t))));   // columns with something to tell apart
+    const sharedHtml = COLS.filter(([k]) => shared[k].length).map(([k, label]) => `<p><b>${label}:</b> ${shared[k].map(gloss).join('; ')}</p>`).join('');
+    const rows = ds.map(d => `<tr><th scope="row"><label class="check"><input type="checkbox" data-pickdrug="${d.ref}"><span>${dot(d.page)}${esc(d.label)}<br><span class="note">${esc(pageName(d.page))}</span></span></label></th>
+      ${SHOWN.map(([k]) => { const own = listOf(d, k).filter(t => !isShared(k, t)); return `<td>${own.length ? `<ul>${own.map(t => `<li>${gloss(t)}</li>`).join('')}</ul>` : '<span class="note">—</span>'}</td>`; }).join('')}</tr>`).join('');
+    $app.innerHTML = `<p class="term-label">${TERM_KINDS[kind]}</p>
+      <h1>${esc(stripQual(term))}</h1>
+      <p class="sub">${ds.length} drug${ds.length === 1 ? '' : 's'} on the BDK list ${ds.length === 1 ? 'has' : 'have'} this${ds.length ? ` · page${uniq(ds.map(d => d.page.page)).length === 1 ? '' : 's'} ${uniq(ds.map(d => d.page.page)).join(', ')}` : ''}.</p>
+      ${sharedHtml ? `<div class="card"><h2>What all ${ds.length} share</h2>${sharedHtml}</div>` : ''}
+      ${ds.length ? `<div class="card"><h2>${ds.length > 1 ? 'How to tell them apart' : 'This drug'}</h2>
+        ${ds.length > 1 ? '<p class="note">Each row lists only what that drug does not share with the whole group.</p>' : ''}
+        <div class="table-wrap cmp-wrap"><table class="cmp telltable"><thead><tr><th>Drug</th>${SHOWN.map(([, l]) => `<th scope="col">${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="actions">
+          <button class="primary" data-term-compare>${ds.length > 5 ? 'Compare checked drugs side by side (up to 5)' : 'Compare side by side'}</button>
+          <button class="secondary" data-term-learn>Learn these ${ds.length} drug${ds.length === 1 ? '' : 's'}</button>
+          <button class="secondary" data-term-list>Save as a drug list</button>
+        </div></div>` : '<div class="card"><p>No drug on the list has this.</p></div>'}
+      ${similar.length ? `<div class="card"><h2>Similar ${kind === 'cat' ? 'categories' : kind === 'ind' ? 'indications' : 'side effects'}</h2>
+        <p class="note">Close in wording or meaning. Tap one to see its drugs.</p>
+        <div class="row">${similar.map(e => `<button type="button" class="chip" data-lookup="${kind}" data-lookup-term="${esc(e.text)}">${esc(e.text)} <span class="count">${e.n}</span></button>`).join('')}</div></div>` : ''}`;
+    const picked = () => [...$app.querySelectorAll('[data-pickdrug]:checked')].map(i => i.dataset.pickdrug);
+    const cmp = $app.querySelector('[data-term-compare]');
+    if (cmp) cmp.onclick = () => { const refs = picked().length >= 2 ? picked() : ds.map(d => d.ref); go('compare', refs.slice(0, 5)); };
+    const learn = $app.querySelector('[data-term-learn]');
+    if (learn) learn.onclick = () => startLearn(interleave(uniq(ds.flatMap(d => d.cards).filter(c => COVER_TOPICS.includes(c.topic)))), stripQual(term));
+    const save = $app.querySelector('[data-term-list]');
+    if (save) save.onclick = () => {
+      const lists = getLists();
+      const L = { id: 'l' + Date.now().toString(36), name: stripQual(term).slice(0, 60), refs: (picked().length ? picked() : ds.map(d => d.ref)) };
+      lists.push(L); saveLists(lists);
+      leaveCurrent(); viewMyList(L.id); window.scrollTo(0, 0);
+    };
   }
 
   // ---- Study step 1 block: pick a list, make or edit one, see it as a BDK page
