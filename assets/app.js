@@ -3,7 +3,7 @@
 
   // ====================================================================== constants
   // Must match version.json and the CACHE name in sw.js (tools/bump-version.sh updates all three).
-  const APP_VERSION = 'v23';
+  const APP_VERSION = 'v24';
   // Plain-language topics; each covers question kinds from the Quizlet decks.
   const TOPICS = [
     { id: 'names', label: 'Brand ↔ generic', kinds: ['brand', 'generic'] },
@@ -1220,7 +1220,7 @@
   function startFresh() {
     const pi = restoring ? -1 : pausedAt();
     if (pi >= 0 && (trail[pi].session.results || []).length
-      && !confirm(`You have paused ${sessionName(trail[pi].session)} with ${trail[pi].session.results.length} answers. Start this and end them? Your answers so far are saved.`)) return false;
+      && !confirm(`You have paused ${sessionName(trail[pi].session)} with ${trail[pi].session.results.length} answer${trail[pi].session.results.length === 1 ? '' : 's'}. Start this and end them? Your answers so far are saved.`)) return false;
     dropTrailSessions();
     if (!restoring && !session && !SESSION_SCREENS.has(here.v)) leaveCurrent(); else endSession();
     return true;
@@ -1338,7 +1338,7 @@
       case 'lastlook': return viewLastLook(h.quiz, h.cards || []);
       case 'progress': return viewProgress();
       case 'compare': return viewCompare();
-      case 'browse': return viewBrowse();
+      case 'browse': return viewBrowse({ q: h.q, open: h.open });
       case 'mylist': return viewMyList(h.id);
       case 'listpage': return viewListPage(h.id);
       case 'term': return viewTerm(h.kind, h.term);
@@ -1436,8 +1436,13 @@
   // The student can turn parts of the plan off: 'due' (reviews due) or a quiz page number (its new cards).
   // With "Answer with: Select ALL" the plan keeps only list-answer questions.
   const PLAN_SESSION = 50;   // cards per Today's plan session; the rest stay in the plan for the next Start
+  const planLabel = plan => (plan.cards.length > PLAN_SESSION ? `Start next ${PLAN_SESSION}` : "Start today's plan");
+  const startPlan = () => startLearn(todaysPlan().cards.slice(0, PLAN_SESSION), 'Today\'s plan');
+  // page chips are drawn for a quiz of up to 6 pages within 14 days; an "off" page only counts when its chip is on screen
+  const planPages = cur => (cur && daysBetween(today(), myDate(cur.q)) <= 14 && cur.q.pages.length <= 6 ? cur.q.pages : []);
   function todaysPlan() {
-    const off = new Set(settings.planOff || []);
+    const drawn = new Set(['due', ...planPages(currentQuiz())]);
+    const off = new Set((settings.planOff || []).filter(k => drawn.has(k)));
     const fmtOk = c => settings.cramFmt !== 'selectall' || isList(c);
     const due = off.has('due') ? [] : learnOrder(ALL.filter(c => isDue(c) && fmtOk(c)));
     const cur = currentQuiz();
@@ -1451,8 +1456,8 @@
     const off = new Set(settings.planOff || []);
     const dueAll = ALL.filter(isDue).length;
     const parts = [`<button class="chip" data-planpart="due" aria-pressed="${!off.has('due')}">Reviews due <span class="count">${dueAll}</span></button>`];
-    if (plan.cur && daysBetween(today(), myDate(plan.cur.q)) <= 14 && plan.cur.q.pages.length <= 6) {
-      for (const n of plan.cur.q.pages) parts.push(`<button class="chip pagechip" style="--pc:${byPage[n].color}" data-planpart="${n}" aria-pressed="${!off.has(n)}">${esc(pageName(byPage[n]))}</button>`);
+    {
+      for (const n of planPages(plan.cur)) parts.push(`<button class="chip pagechip" style="--pc:${byPage[n].color}" data-planpart="${n}" aria-pressed="${!off.has(n)}">${esc(pageName(byPage[n]))}</button>`);
     }
     return `<div class="row planparts"><span class="note">Covers:</span>${parts.join('')}</div>`;
   }
@@ -1462,7 +1467,7 @@
     const planHtml = `<div class="plan">
       <div><p class="term-label">Today's plan</p>
       <p class="plan-text">${plan.due.length ? `<b>${plan.due.length}</b> review${plan.due.length === 1 ? '' : 's'} due` : 'No reviews due'}${plan.fresh.length ? ` · <b>${plan.fresh.length}</b> new card${plan.fresh.length === 1 ? '' : 's'} for ${esc(cur.q.label)}` : ''}</p></div>
-      <button class="primary" data-plan ${plan.cards.length ? '' : 'disabled'}>${plan.cards.length > PLAN_SESSION ? `Start next ${PLAN_SESSION}` : plan.cards.length ? "Start today's plan" : (settings.planOff || []).length ? 'Nothing selected' : 'All done'}</button></div>`
+      <button class="primary" data-plan ${plan.cards.length ? '' : 'disabled'}>${plan.cards.length ? planLabel(plan) : ['due', ...planPages(plan.cur)].every(k => (settings.planOff || []).includes(k)) ? 'Nothing selected' : 'All done'}</button></div>`
       + planPartsHtml(plan);
     if (!cur) return `<section class="banner"><p class="note bannerlabel">Answer with:</p>${cramFmtSeg()}${planHtml}</section>`;
     const { q, next } = cur;
@@ -1518,9 +1523,12 @@
     root.querySelectorAll('[data-bq]').forEach(b => b.onclick = () => {
       if (b.dataset.bq === 'pdf') return go('browse', { quiz: QUIZZES.indexOf(cur.q), view: 'pdf' });
       const cards = coverCards(cur.q);
+      const prevPages = settings.pages;
+      const declined = () => { if (here.v === 'setup') { settings.pages = prevPages; saveSettings(); } };   // still on Study: nothing started
       settings.pages = cur.q.pages.slice();
       saveSettings();
       const mode = b.dataset.bq;
+      setTimeout(declined, 0);
       if (mode === 'learn') startLearn(learnOrder(cards.filter(c => settings.cramFmt !== 'selectall' || isList(c))).slice(0, 25));
       else if (mode === 'match') startMatch();
       else if (mode === 'cram') startCram(cards, cur.q);
@@ -1551,7 +1559,7 @@
       startCover(n === 'all' ? coverCards(cur.q) : coverCards(cur.q).filter(c => c.page.page === +n));
     });
     const plan = root.querySelector('[data-plan]');
-    if (plan) plan.onclick = () => startLearn(todaysPlan().cards.slice(0, PLAN_SESSION), 'Today\'s plan');
+    if (plan) plan.onclick = startPlan;
   }
 
   // mastery bar: one hue, light -> dark = not studied -> mastered
@@ -1579,8 +1587,8 @@
     $app.innerHTML = `
       ${bannerHtml()}
       ${homeCard(true)}
-      <div class="builder">
       <h1 class="h-study">Build your own session</h1>
+      <div class="builder">
       <div class="card">
         <h2><span class="stepnum">1</span>What to study</h2>
         <div class="seg" data-seg-source><button data-val="pages" aria-pressed="${settings.source !== 'list'}">PDF pages</button><button data-val="list" aria-pressed="${settings.source === 'list'}">My drug lists</button></div>
@@ -1760,6 +1768,7 @@
     if (!cards.length) return go('setup');
     session = { kind: 'classic', mode, queue: cards.slice(), i: 0, results: [] };
     renderClassic();
+    window.scrollTo(0, 0);
   }
   function progressHeader(done, total, right, quit = false) {
     return `<div class="qmeta"><span>${Math.min(done + 1, total)} of ${total}</span><span>${right} correct</span>${quit ? '<button class="linkbtn" data-quit>End</button>' : ''}</div>
@@ -1891,6 +1900,7 @@
     }, { rootMargin: '600px' });
     io.observe($app.querySelector('[data-sentinel]'));
     session.io = io;
+    if (!prior) window.scrollTo(0, 0);
   }
 
   // ====================================================================== Learn mode
@@ -1906,6 +1916,7 @@
     };
     fillWork();
     renderLearn();
+    window.scrollTo(0, 0);
   }
   function planFor(c) {
     const st = stateOf(c);
@@ -2046,6 +2057,7 @@
     for (const r of L.results) if (!firstTry.has(r.c)) firstTry.set(r.c, r.ok);
     const firstRight = [...firstTry.values()].filter(Boolean).length;
     const hard = [...L.missed];
+    const morePlan = L.title === 'Today\'s plan' && todaysPlan().cards.length ? todaysPlan() : null;
     active = null;
     $app.innerHTML = `<div class="card">
         <p class="term-label">${esc(L.title)} ${L.work.length ? 'paused' : 'complete'}</p>
@@ -2054,6 +2066,7 @@
         ${learnBar()}
         <div class="actions">
           ${L.work.length ? '<button class="primary" data-resume>Keep going</button>' : ''}
+          ${morePlan ? `<button class="${L.work.length ? 'secondary' : 'primary'}" data-moreplan>${planLabel(morePlan)} (${morePlan.cards.length} left in today's plan)</button>` : ''}
           ${hard.length ? `<button class="${L.work.length ? 'secondary' : 'primary'}" data-hard>Learn the ${hard.length} I missed again</button>` : ''}
           <button class="secondary" data-progress>See progress</button>
           <button class="secondary" data-setup>Back to Study</button>
@@ -2064,6 +2077,8 @@
         <li><div class="q">${esc(c.q)}</div><div class="right">${answerHtml(c.a)}</div></li>`).join('')}</ul></div>` : ''}`;
     const resume = $app.querySelector('[data-resume]');
     if (resume) resume.onclick = () => { L.inRound = 0; L.roundLog = []; renderLearn(); };
+    const mp = $app.querySelector('[data-moreplan]');
+    if (mp) mp.onclick = startPlan;
     const hb = $app.querySelector('[data-hard]');
     if (hb) hb.onclick = () => startLearn(shuffle(hard), 'Missed cards');
     $app.querySelector('[data-progress]').onclick = () => go('progress');
@@ -2194,6 +2209,7 @@
     session = { kind: 'cram', mode: 'cram', queue, items: queue.slice(), total: queue.length, done: 0, missed: new Set(), results: [], quiz,
       start: Date.now(), skipped: plan.skipped };
     renderCram();
+    window.scrollTo(0, 0);
   }
   function cramInsert(item, lag) {
     const Q = session.queue;
@@ -2527,7 +2543,7 @@
     const maxN = Math.max(1, ...days.map(d => (PROGRESS.days[d] || { n: 0 }).n));
 
     const tips = [];
-    if (plan.cards.length) tips.push({ text: `Today's plan: ${plan.due.length} review${plan.due.length === 1 ? '' : 's'} due${plan.fresh.length ? ` and ${plan.fresh.length} new cards for ${cur.q.label}` : ''}. Recalling a card again on a later day, after some forgetting, builds longer-lasting memory than repeating it in one sitting.`, act: 'plan', label: 'Start today\'s plan' });
+    if (plan.cards.length) tips.push({ text: `Today's plan: ${plan.due.length} review${plan.due.length === 1 ? '' : 's'} due${plan.fresh.length ? ` and ${plan.fresh.length} new cards for ${cur.q.label}` : ''}. Recalling a card again on a later day, after some forgetting, builds longer-lasting memory than repeating it in one sitting.`, act: 'plan', label: planLabel(plan) });
     if (cur) {
       const qs = summarize(quizCards(cur.q), t >= myDate(cur.q) ? t : myDate(cur.q));
       if (qs.new) tips.push({ text: `${qs.new} of ${qs.total} cards for the ${cur.q.label} quiz (${fmtDay(myDate(cur.q))}) are not studied yet. Predicted recall on quiz day for all ${qs.total}: ${qs.predicted}%.`, act: 'quiz', label: `Learn ${cur.q.label} cards` });
@@ -2602,7 +2618,7 @@
     const learnPair = refs => startLearn(interleave(uniq(refs.map(drugByRef).flatMap(d => d.cards))), 'Mixed-up drugs');
     $app.querySelectorAll('[data-tip-act]').forEach(b => b.onclick = () => {
       const act = tips[+b.dataset.tipAct].act;
-      if (act === 'plan') startLearn(plan.cards, 'Today\'s plan');
+      if (act === 'plan') startPlan();
       else if (act === 'quiz') startLearn(learnOrder(quizCards(cur.q).filter(c => settings.topics.includes(c.topic))).slice(0, 25));
       else if (act === 'trouble') startLearn(trouble.map(x => x.c), 'Trouble cards');
       else if (act === 'confuse') learnPair(uniq(confusions.flatMap(x => x.refs)).slice(0, 6));
@@ -2693,7 +2709,8 @@
     $app.querySelectorAll('[data-listview] button').forEach(b => b.onclick = () => viewBrowse({ view: b.dataset.val }));
     $app.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => {
       const el = document.getElementById('pg' + b.dataset.jump);
-      if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70);   // below the sticky top bar
+      const bars = document.querySelector('.topbar').offsetHeight + (trailBar && !trailBar.hidden ? trailBar.offsetHeight : 0);
+      if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bars - 8);   // below the sticky bars
     });
     $app.querySelectorAll('[data-openlist]').forEach(b => b.onclick = () => { leaveCurrent(); viewListPage(b.dataset.openlist); window.scrollTo(0, 0); });
     if (view === 'pdf') {
@@ -2712,8 +2729,14 @@
       const words = tq.split(' ').filter(Boolean);
       const hit = d => {
         const hay = flat([d.generic, d.brand, d.category, d.classification, d.indication, d.activity, d.essential].join(' '));
-        return words.every(w => hay.includes(w)) || hay.replace(/ /g, '').includes(tq.replace(/ /g, ''));
+        return words.every(w => (' ' + hay + ' ').includes(' ' + w + (w.length < 3 ? ' ' : ''))) || (tq.length > 2 && hay.replace(/ /g, '').includes(tq.replace(/ /g, '')));
       };
+      const raw = term.trim().toLowerCase();
+      if (raw && !tq) {   // only symbols typed (α, %, +): plain substring
+        const rows = PAGES.flatMap(pg => pg.drugs).filter(d => [d.generic, d.brand, d.category, d.classification, d.indication, d.activity, d.essential].join(' ').toLowerCase().includes(raw));
+        body.innerHTML = rows.length ? `<p class="note">${rows.length} drug${rows.length === 1 ? '' : 's'} contain “${esc(raw)}”: ${rows.map(d => esc(d.label)).join('; ')}</p>` : '<p class="note">No matches</p>';
+        return;
+      }
       let html = '';
       for (const p of tq ? PAGES : shown) {   // a search looks at every page, not only the chosen quiz's
         const rows = p.drugs.filter(d => !tq || hit(d));
@@ -2740,6 +2763,8 @@
     const input = $app.querySelector('[data-q]');
     input.oninput = () => render(input.value);
     render('');
+    if (arg.q) { input.value = arg.q; render(arg.q); }
+    for (const r of arg.open || []) { const tr = body.querySelector(`tr[data-ref="${r}"]`); if (tr) toggleRow(tr); }
   }
 
   // ====================================================================== tap a term: every drug that shares it
@@ -2763,7 +2788,12 @@
       all.set(t, e);
     }
     const mine = catTokens(key);
-    const close = ([t]) => (kind === 'cat' ? [...catTokens(t)].some(w => mine.has(w)) : looksAlike(t, key));
+    const receptor = x => /agonist|antagonist|blocker/.test(x);
+    const close = ([t]) => {
+      if (kind !== 'cat') return looksAlike(t, key);
+      const both = [...catTokens(t)].filter(w => mine.has(w));
+      return both.some(w => w !== 'alpha' && w !== 'beta') || (both.length > 0 && receptor(t) && receptor(key));
+    };
     return [...all].filter(close).map(([, e]) => e).sort((a, b) => b.n - a.n).slice(0, 12);
   }
   function shareHtml(d) {
@@ -2774,6 +2804,10 @@
     const b = e.target.closest && e.target.closest('[data-lookup]');
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
+    if (here.v === 'browse') {   // remember the search and the open rows for Back
+      const q = $app.querySelector('[data-q].search');
+      here = { v: 'browse', q: q ? q.value : '', open: [...$app.querySelectorAll('tr.detail')].map(t => t.previousElementSibling.dataset.ref) };
+    }
     leaveCurrent();
     viewTerm(b.dataset.lookup, b.dataset.lookupTerm);
     window.scrollTo(0, 0);

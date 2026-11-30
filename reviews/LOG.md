@@ -67,3 +67,10 @@ Newest entries at the bottom. One entry per run.
 - Bug: the List tab's page-number chips were #links; the fragment change fired the Back handling and sent the student to Study. They are now buttons that scroll to the page, and Back ignores a fragment change that is not its own.
 - New: tap a category (table, or under a page in PDF pages), or an indication or key side effect in an opened row, to see every drug sharing it, with shared and own items split, similar terms, compare, learn and save-as-list.
 - Tests: all passed (new tests/terms.js). A usability audit is running; its fixes follow separately.
+
+## 2026-11-30 — usability pass (requested by Louis)
+- Audit: 5 lenses (Study, answering, List/Compare, Progress/navigation, accessibility/speed) at 390x844 and 1000x750, each finding re-checked by a second agent; 39 findings, all reproduced.
+- Fixed: Start bar covered the banner (now only over steps 1-3, and it names its mode); Today's plan opened a 1,796-card round on the final's day (now 50 per session, "Start next 50", from Study, Progress and the Learn end screen); Next/Continue pinned to the bottom after an answer; essential knowledge closed in feedback; End in the header plus "Keep going (N left)"; phone List rows stacked; wide layout on iPad for List, Compare, term and drug-list pages; search matches every word and ignores hyphens; Compare chips stay in place; the update card no longer covers Start, Next or the glossary; starting a session asks before ending a paused one; sessions open at the top; Back to the List keeps the search and open rows; touch targets 40-44 px.
+- An independent review of the changes found 15 defects (among them: sessions opening scrolled down, Progress ignoring the 50-card limit, one-letter search words matching everything); all fixed before publishing.
+- Not done from the audit (for later): Progress page length and Export placement, an in-app PDF page viewer, two-column answer feedback on iPad, tooltips on touch, sticky page-number row.
+- Tests: all passed.

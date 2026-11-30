@@ -59,6 +59,24 @@ run('plan', async browser => {
   for (const k of parts) await p.click(`[data-planpart="${k}"]`);
   check('Turned back on: same plan as before', (await planText(p)) === before, await planText(p));
 
+  // ---- sessions of 50, from the banner and from Progress; every session opens at its top
+  check('Plan button names the next 50', /Start next 50/.test(await p.textContent('[data-plan]')), await p.textContent('[data-plan]'));
+  await p.evaluate(() => window.scrollTo(0, 600));
+  await p.click('[data-plan]');
+  check('Plan session holds 50 cards and opens at the top', (await p.evaluate(() => window.__bdk.session().cards.length)) === 50 && (await p.evaluate(() => scrollY)) === 0);
+  await p.click('[data-quit]');
+  check('End screen offers the next plan cards', !!(await p.$('[data-moreplan]')));
+  await p.click('.topbar nav [data-go="progress"]');
+  await p.click('[data-tip-act="0"]');
+  check('Progress starts the same 50-card session', (await p.evaluate(() => window.__bdk.session().cards.length)) === 50);
+  await p.click('[data-quit]');
+  await p.click('.topbar nav [data-go="setup"]');
+  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await p.click('[data-seg="mode"] [data-val="written"]');
+  await p.click('[data-start]');
+  check('A session from the Start bar opens at the top', (await p.evaluate(() => scrollY)) === 0);
+  await p.click('.topbar nav [data-go="setup"]');
+
   // ---- Study step 3 shows the chooser for Learn
   await p.click('[data-seg="mode"] [data-val="learn"]');
   check('Study: Learn mode shows "Answer with"', await p.isVisible('[data-fmtrow]'));

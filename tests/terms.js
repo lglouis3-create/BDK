@@ -38,6 +38,14 @@ run('terms', async browser => {
   const rows = await p.$$eval('.telltable tbody tr', x => x.length);
   check('Tapping an indication lists the drugs that share it', rows > 3 && (await p.textContent('.term-label')).includes('indication'), { indText, rows });
   check('Shared and own items are split', !!(await p.$('.card h2')) && /What all/.test(await p.textContent('#app')));
+  await p.click('[data-back]');
+  check('Back to the List keeps the search and the open row', (await p.inputValue('[data-q]')) === 'lisinopril' && (await p.$$('tr.detail')).length === 1);
+  for (const [q, must, mustNot] of [['beta blocker', 'metoprolol', 'cefdinir'], ['alpha 2', 'brimonidine', null], ['metoprolol lopressor', 'metoprolol tartrate', 'succinate'], ['vitamin d', 'cholecalciferol', 'warfarin']]) {
+    await p.fill('[data-q]', q);
+    const txt = (await p.textContent('[data-body]')).toLowerCase();
+    check(`Search "${q}"`, txt.includes(must) && (!mustNot || !txt.includes(mustNot)), (await p.$$('tr[data-ref]')).length + ' rows');
+  }
+  await p.fill('[data-q]', 'lisinopril'); await p.click('tr[data-ref] td:nth-child(2)'); await p.click('.sharerow [data-lookup="ind"]');
   await p.setViewportSize({ width: 390, height: 844 });
   check('No sideways scroll on a phone', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
   check('No page errors', !errors.length, errors.slice(0, 5));
