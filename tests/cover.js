@@ -2,7 +2,7 @@
 // page by page and topic by topic, essential knowledge included.
 const { check, open, run, answerRight } = require('./lib');
 
-const FINAL_EVE = new Date('2026-11-29T18:00:00-06:00');   // the day before the cumulative final (QUIZZES)
+const FINAL_EVE = new Date('2027-04-04T18:00:00-05:00');   // the day before the cumulative final (QUIZZES)
 
 run('cover', async browser => {
   const { page: p, errors } = await open(browser, { clock: FINAL_EVE });

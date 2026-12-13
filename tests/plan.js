@@ -20,7 +20,6 @@ async function walk(p, n) {
 
 run('plan', async browser => {
   const { page: p, errors } = await open(browser, { clock: QUIZ_DAY });
-  await p.click('[data-labday="thu"]');
   await p.waitForSelector('[data-plan]');
   check('Answer chooser sits with Today\'s plan', !!(await p.$('.banner [data-seg="cramFmt"]')));
 
@@ -49,12 +48,12 @@ run('plan', async browser => {
   await p.click('.banner [data-seg="cramFmt"] [data-val="mixed"]');
   const before = await planText(p);
   const parts = await p.$$eval('[data-planpart]', x => x.map(e => e.dataset.planpart));
-  check('Plan offers reviews due and each quiz page', parts[0] === 'due' && parts.length === 4, parts);
-  await p.click('[data-planpart="16"]');
+  check('Plan offers reviews due and each quiz page', parts[0] === 'due' && parts.length === 5, parts);
+  await p.click('[data-planpart="2"]');
   const after = await planText(p);
   const n = t => +((t.match(/(\d+)\s+new card/) || [0, 0])[1]);
   check('Turning a page off removes its new cards', n(after) < n(before), { before, after });
-  for (const k of parts) if (k !== '16') await p.click(`[data-planpart="${k}"]`);
+  for (const k of parts) if (k !== '2') await p.click(`[data-planpart="${k}"]`);
   check('Everything off: nothing to start', (await p.textContent('[data-plan]')).includes('Nothing selected'), await planText(p));
   for (const k of parts) await p.click(`[data-planpart="${k}"]`);
   check('Turned back on: same plan as before', (await planText(p)) === before, await planText(p));

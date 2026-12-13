@@ -6,8 +6,8 @@ try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/no
 const BASE = process.env.BDK_URL || 'http://localhost:8765/';
 const SHOTS = path.join(__dirname, 'shots');
 require('fs').mkdirSync(SHOTS, { recursive: true });
-// A day the next-quiz banner offers Cram (Week 10 quiz, Thursday lab day), so date-dependent tests do not drift.
-const QUIZ_DAY = new Date('2026-10-22T15:00:00-05:00');
+// A day the next-quiz banner offers Cram (the day before the Week 1 quiz, Mon 2027-01-04), so date-dependent tests do not drift.
+const QUIZ_DAY = new Date('2027-01-03T15:00:00-06:00');
 
 let failures = 0;
 function check(name, ok, detail = '') {

@@ -5,7 +5,6 @@ const kindOf = async p => (await p.$('[data-opt]')) ? 'mc' : (await p.$('[data-c
 
 run('cram', async browser => {
   const { page: p, errors } = await open(browser, { clock: QUIZ_DAY });
-  await p.click('[data-labday="thu"]');
   await p.waitForSelector('[data-bq="cram"]');
   check('Banner offers Cram on quiz day', true, (await p.textContent('.banner-title')).trim());
 
@@ -14,7 +13,7 @@ run('cram', async browser => {
   let guesses = 0, tests = 0, lastPct = 0, backward = false, guessGraded = false;
   // Cram has no time limit: it holds every card not yet known. The test answers 150 screens, then finishes.
   const total = +(await p.textContent('.qmeta span')).match(/of (\d+)/)[1];
-  const quizSet = await p.evaluate(() => window.__bdk.all().filter(c => [16, 26, 27].includes(c.page.page) && ['names', 'class', 'rx', 'ind', 'safety', 'notes'].includes(c.topic)).length);
+  const quizSet = await p.evaluate(() => window.__bdk.all().filter(c => [2, 3, 4, 5].includes(c.page.page) && ['names', 'class', 'rx', 'ind', 'safety', 'notes'].includes(c.topic)).length);
   check('Cram: holds every unknown card of the quiz (no time cut)', total === quizSet, { total, quizSet });
   const firstPages = [];
   for (let steps = 0; steps < 150; steps++) {

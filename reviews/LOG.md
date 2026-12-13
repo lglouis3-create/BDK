@@ -74,3 +74,9 @@ Newest entries at the bottom. One entry per run.
 - An independent review of the changes found 15 defects (among them: sessions opening scrolled down, Progress ignoring the 50-card limit, one-letter search words matching everything); all fixed before publishing.
 - Not done from the audit (for later): Progress page length and Export placement, an in-app PDF page viewer, two-column answer feedback on iPad, tooltips on touch, sticky page-number row.
 - Tests: all passed.
+
+## 2026-12-13 — APC IV quiz schedule (requested by Louis)
+- Louis asked to remove the APC III quiz dates and load the APC IV dates. Source: "Drug and Calculations Quizzes PHAR 4237 – APC IV Spring 2027" sheet (Quiz/Exam Content table) in his Drive.
+- `QUIZZES` now holds Quizzes 1-7 (Mon 1/4 to Mon 3/1), cumulative Quizzes 8 (3/15, pages of Quizzes 1-4) and 9 (3/22, pages of Quizzes 5-7), and the final (4/5, all pages), each with its calculation chapters. No lab-week quizzes, so the lab-day picker no longer shows. Saved progress is unchanged.
+- Tests moved to the new dates: `QUIZ_DAY` is 2027-01-03 (day before Quiz 1), the cram and plan tests use Quiz 1's pages (2-5), `FINAL_EVE` is 2027-04-04.
+- Tests: NOT RUN. This cloud session cannot download Playwright's browser (downloads are turned off here). Checked instead: `node --check assets/app.js`; a script confirming every date is a Monday in order, every page exists in `data/decks.json`, Quiz 8 and 9 pages equal the union of Quizzes 1-4 and 5-7, and Quizzes 1-7 cover all 26 pages. Run `tests/run-all.sh` in a session that has Chromium.

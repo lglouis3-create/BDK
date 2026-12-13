@@ -3,7 +3,7 @@
 
   // ====================================================================== constants
   // Must match version.json and the CACHE name in sw.js (tools/bump-version.sh updates all three).
-  const APP_VERSION = 'v24';
+  const APP_VERSION = 'v25';
   // Plain-language topics; each covers question kinds from the Quizlet decks.
   const TOPICS = [
     { id: 'names', label: 'Brand ↔ generic', kinds: ['brand', 'generic'] },
@@ -42,19 +42,21 @@
     MSK: 'Musculoskeletal', Endo: 'Endocrine', CNS: 'Central nervous system', GI: 'Gastroenterology',
     PainHemeOnc: 'Pain, heme, onc',
   };
-  // BDK quiz schedule, PHAR 4232 APC III syllabus (Fall 2026, last updated 08/20/26), pages 11-12.
+  // BDK quiz schedule, PHAR 4237 APC IV, Spring 2027: "Drug and Calculations Quizzes" sheet, Quiz/Exam Content table.
+  // Quizzes 8 and 9 are cumulative (Quizzes 1-4 and 5-7); the final covers all sections. Pages are the BDK PDF pages for each listed table.
   const QUIZZES = [
-    { label: 'Week 2', start: '2026-08-25', until: '2026-08-27', pages: [11, 12, 13], calcs: 'Electrolyte solutions (mEq)' },
-    { label: 'Week 3', start: '2026-08-31', until: '2026-08-31', pages: [14, 15], calcs: 'Electrolyte solutions (milliosmoles: mOsm, mOsm/L)' },
-    { label: 'Week 4', start: '2026-09-08', until: '2026-09-10', pages: [20, 21, 22], calcs: 'Alligation' },
-    { label: 'Week 5', start: '2026-09-14', until: '2026-09-14', pages: [10, 23, 24, 25], calcs: 'Buffer solution' },
-    { label: 'Week 6', start: '2026-09-21', until: '2026-09-21', pages: [6, 7, 8], calcs: 'Ratio strengths' },
-    { label: 'Week 8', start: '2026-10-05', until: '2026-10-05', pages: [2, 3, 4], calcs: 'Isotonic solutions' },
-    { label: 'Week 10', start: '2026-10-20', until: '2026-10-22', pages: [16, 26, 27], calcs: 'Electrolyte solutions (mEq, mOsm, mOsm/L)' },
-    { label: 'Week 11', start: '2026-10-27', until: '2026-10-29', pages: [17, 18, 19], calcs: 'Altering product strength and stock solutions' },
-    { label: 'Week 14', start: '2026-11-17', until: '2026-11-19', pages: [5, 9], calcs: 'Nutritional calculations' },
-    { label: 'Cumulative', start: '2026-11-30', until: '2026-11-30', pages: 'all', calcs: 'Cumulative BDK/Calcs Assessment' },
+    { label: 'Week 1', start: '2027-01-04', until: '2027-01-04', pages: [2, 3, 4, 5], calcs: 'Chapter 9: Percentage, ratio strength, and other expressions of concentration (% w/w, % w/v)' },
+    { label: 'Week 2', start: '2027-01-11', until: '2027-01-11', pages: [6, 7, 8, 9], calcs: 'Chapter 18: Ideal body weight, adjusted body weight, CrCl · Chapter 17: BMI, enteral and parenteral nutrition' },
+    { label: 'Week 4', start: '2027-01-25', until: '2027-01-25', pages: [10, 11, 12, 13], calcs: 'Chapter 10: Altering product strength, use of stock solutions' },
+    { label: 'Week 5', start: '2027-02-01', until: '2027-02-01', pages: [14, 15, 16], calcs: 'Chapter 11: Problem solving by alligation · Chapter 8: Reducing and enlarging formulas' },
+    { label: 'Week 6', start: '2027-02-08', until: '2027-02-08', pages: [17, 18, 19, 20], calcs: 'Chapter 18: CrCl · Chapter 14: Isotonic and buffer solutions' },
+    { label: 'Week 8', start: '2027-02-22', until: '2027-02-22', pages: [21, 22, 23, 24], calcs: 'Chapter 15: Electrolyte solutions (mEq, mmol, mOsm)' },
+    { label: 'Week 9', start: '2027-03-01', until: '2027-03-01', pages: [25, 26, 27], calcs: 'Chapter 16: IV infusions, parenteral admixtures, rate of flow' },
+    { label: 'Week 11', start: '2027-03-15', until: '2027-03-15', pages: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], calcs: 'Cumulative: Weeks 1-5 (Quizzes 1-4)' },
+    { label: 'Week 12', start: '2027-03-22', until: '2027-03-22', pages: [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], calcs: 'Cumulative: Weeks 6-9 (Quizzes 5-7)' },
+    { label: 'Final', start: '2027-04-05', until: '2027-04-05', pages: 'all', calcs: 'All the above' },
   ];
+
   const MODES = [
     { id: 'learn', label: 'Learn', hint: 'New cards: multiple choice, then recall twice. Cards you know: one recall. Misses come back later in the round.' },
     { id: 'mc', label: 'Test', hint: 'One question at a time. List answers use checkboxes.' },
