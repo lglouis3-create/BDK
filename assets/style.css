@@ -530,3 +530,9 @@ details > summary { padding: 8px 0; }
 .answerwith .bannerlabel { margin-top: 0; }
 .bannerlinks { margin-top: 8px; }
 .drugsswitch { margin: 6px 0 10px; max-width: 420px; }
+
+/* ---- step 2: topics grouped like the BDK table's columns ---- */
+.presetrow { align-items: center; }
+.topicgroup { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.topicgroup .term-label { margin: 0 0 6px; }
+.topicgroup .note { margin: 6px 0 0; }
