@@ -423,7 +423,7 @@ tr[data-i] { cursor: pointer; }
 /* My drug lists: paste box and match results */
 .pastebox { width: 100%; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; resize: vertical; }
 .matchlist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-.matchlist li { border: 1px solid var(--border); border-left: 4px solid var(--divider); border-radius: 10px; padding: 8px 12px; background: var(--surface); }
+.matchlist li { border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 10px; padding: 8px 12px; background: var(--surface); }
 .matchlist .check { font-size: .92rem; }
 .matchlist .note { margin: 4px 0 0; }
 .matchtag { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }

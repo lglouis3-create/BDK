@@ -32,7 +32,7 @@
     { label: 'Quiz questions', topics: ['names', 'class', 'ind', 'rx'], hint: 'The five question types on the BDK quiz schedule, the first five columns of the table: pharmacologic category, generic name, brand name, classification, common indications.' },
     { label: 'Everything', topics: TOPICS.map(t => t.id), hint: 'Every column, One fact at a time, and organisms on the infectious disease pages.' },
     { label: 'Essential Knowledge', topics: ['kse', 'bw', 'notes', 'facts'], hint: 'The Essential Knowledge column: key side effects, US boxed warnings and other notes, asked from the drug to its cell and from one item to its drug.' },
-    { label: 'Whole table', topics: COVER_TOPICS.slice(), hint: 'All six columns, each asked from the drug: the quiz question types plus essential knowledge. "Every question" on Today uses this set.' },
+    { label: 'Whole table', topics: COVER_TOPICS.slice(), hint: 'All six columns, each asked from the drug: the quiz question types plus essential knowledge. Organisms on the infectious disease pages are not included. "Every question" on Today uses this set.' },
   ];
   const KIND_LABEL = {
     brand: 'Brand name', generic: 'Generic name', category: 'Drug class', classification: 'Rx / OTC / schedule',
@@ -1729,7 +1729,7 @@
       const shown = settings.count ? Math.min(n, settings.count) : n;
       const unit = settings.mode === 'learn' ? 'cards to learn' : 'questions';
       $app.querySelector('[data-avail]').textContent = scopeMsg() ? scopeMsg()
-        : !settings.topics.length ? 'Pick at least one topic'
+        : !settings.topics.some(t => t !== 'org' || orgN) ? 'Pick at least one topic'   // a hidden Organisms choice does not count
           : n ? `${shown} ${unit} (of ${n})` : settings.filter === 'due' ? 'Nothing due on these pages' : 'No cards match';
       start.disabled = !n;
     };

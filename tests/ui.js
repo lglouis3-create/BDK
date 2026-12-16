@@ -124,6 +124,14 @@ run('ui', async browser => {
   check('Old "safety" setting opens as Key side effects + US boxed warnings', JSON.stringify(pressed) === JSON.stringify(['bw', 'kse', 'names']), pressed);
   const labels = await mp.$$eval('[data-topic="kse"], [data-topic="bw"]', bs => bs.map(b => b.firstChild.textContent));
   check('Key side effects and US boxed warnings are separate buttons', JSON.stringify(labels) === '["Key side effects","US boxed warnings"]', labels);
+  // a hidden Organisms choice: pages without organism cards say to pick a topic
+  const o = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'America/Chicago' });
+  const op = await o.newPage();
+  await op.addInitScript(() => localStorage.setItem('bdk2:settings', JSON.stringify({ topics: ['org'], pages: [2], source: 'pages' })));
+  await op.goto(p.url()); await op.click('.topbar nav [data-go="setup"]'); await op.waitForSelector('[data-start]');
+  const orgMsg = await op.$eval('[data-avail]', e => e.textContent);
+  await o.close();
+  check('Only a hidden Organisms topic chosen: asks to pick a topic', orgMsg === 'Pick at least one topic', orgMsg);
   await m.close();
   check('No page errors', !errors.length, errors.slice(0, 5));
 });
