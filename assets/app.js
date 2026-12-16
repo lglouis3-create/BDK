@@ -11,7 +11,8 @@
     { id: 'class', label: 'Pharmacologic category', col: 'table', kinds: ['category', 'sa-category'] },
     { id: 'ind', label: 'Common indications', col: 'table', kinds: ['indication', 'sa-indication'] },
     { id: 'rx', label: 'Classification (Rx / OTC / schedule)', col: 'table', kinds: ['classification', 'sa-classification'] },
-    { id: 'safety', label: 'Key side effects + US boxed warnings', col: 'ek', kinds: ['ek-kse', 'ek-bw'] },
+    { id: 'kse', label: 'Key side effects', col: 'ek', kinds: ['ek-kse'] },
+    { id: 'bw', label: 'US boxed warnings', col: 'ek', kinds: ['ek-bw'] },
     { id: 'notes', label: 'Other notes', col: 'ek', kinds: ['ek-notes'] },
     { id: 'org', label: 'Organisms (ID pages)', col: 'org', kinds: ['organism', 'sa-organism'] },
     { id: 'facts', label: 'One fact at a time', col: 'ek', kinds: ['ek-which', 'ek-one'] },
@@ -19,18 +20,18 @@
   // Step 2 shows the chips in the PDF's column order: category, generic/brand, classification, indications.
   const TOPIC_GROUPS = [
     { col: 'table', label: 'BDK table columns', ids: ['class', 'names', 'rx', 'ind'] },
-    { col: 'ek', label: 'Essential Knowledge column', ids: ['safety', 'notes', 'facts'],
-      note: 'Key side effects + US boxed warnings and Other notes name the drug and ask for what its cell says. One fact at a time goes the other way: it names one item and asks which drug has it (or names a drug and asks you to pick its one side effect or boxed warning).' },
+    { col: 'ek', label: 'Essential Knowledge column', ids: ['kse', 'bw', 'notes', 'facts'],
+      note: 'Key side effects, US boxed warnings and Other notes each name the drug and ask for what that line of its cell says. One fact at a time goes the other way: it names one item and asks which drug has it (or names a drug and asks you to pick its one side effect or boxed warning).' },
     { col: 'org', label: 'Infectious disease pages', ids: ['org'] },
   ];
   // What preparing for a quiz covers: the quiz question types plus essential knowledge
   // (key side effects with boxed warnings, and other notes). The single-fact questions stay optional.
-  const COVER_TOPICS = ['names', 'class', 'rx', 'ind', 'safety', 'notes'];
+  const COVER_TOPICS = ['names', 'class', 'rx', 'ind', 'kse', 'bw', 'notes'];
   // Index 0 is the default for new students; index 1 (Everything) is used by the tests.
   const TOPIC_PRESETS = [
     { label: 'Quiz questions', topics: ['names', 'class', 'ind', 'rx'], hint: 'The five question types on the BDK quiz schedule, the first five columns of the table: pharmacologic category, generic name, brand name, classification, common indications.' },
     { label: 'Everything', topics: TOPICS.map(t => t.id), hint: 'Every column, One fact at a time, and organisms on the infectious disease pages.' },
-    { label: 'Essential Knowledge', topics: ['safety', 'notes', 'facts'], hint: 'The Essential Knowledge column: key side effects, US boxed warnings and other notes, asked from the drug to its cell and from one item to its drug.' },
+    { label: 'Essential Knowledge', topics: ['kse', 'bw', 'notes', 'facts'], hint: 'The Essential Knowledge column: key side effects, US boxed warnings and other notes, asked from the drug to its cell and from one item to its drug.' },
     { label: 'Whole table', topics: COVER_TOPICS.slice(), hint: 'All six columns, each asked from the drug: the quiz question types plus essential knowledge. "Every question" on Today uses this set.' },
   ];
   const KIND_LABEL = {
@@ -666,6 +667,8 @@
     if (!settings.topics.length) settings.topics = TOPIC_PRESETS[0].topics.slice();
   }
   for (const k of ['kinds', 'decks', 'checkboxes', 'missedOnly']) delete settings[k];
+  // 'safety' (key side effects + US boxed warnings) became two topics; keep the student's choice.
+  if (settings.topics.includes('safety')) settings.topics = [...new Set(settings.topics.flatMap(t => t === 'safety' ? ['kse', 'bw'] : [t]))];
   const saveSettings = () => store.set('settings', settings);
 
   const topicKinds = () => new Set(TOPICS.filter(t => settings.topics.includes(t.id)).flatMap(t => t.kinds)

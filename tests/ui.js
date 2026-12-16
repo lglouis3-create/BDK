@@ -115,5 +115,15 @@ run('ui', async browser => {
     await tp.tap('[data-opt="1"]'); await tp.tap('[data-next]');
   }
   check('Touch: every choice looks the same before answering', same);
+  // ---- saved settings from before the split: 'safety' becomes Key side effects + US boxed warnings, both on
+  const m = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'America/Chicago' });
+  const mp = await m.newPage();
+  await mp.addInitScript(() => localStorage.setItem('bdk2:settings', JSON.stringify({ topics: ['names', 'safety'] })));
+  await mp.goto(p.url()); await mp.click('.topbar nav [data-go="setup"]'); await mp.waitForSelector('[data-start]');
+  const pressed = await mp.$$eval('[data-topic][aria-pressed="true"]', bs => bs.map(b => b.dataset.topic).sort());
+  check('Old "safety" setting opens as Key side effects + US boxed warnings', JSON.stringify(pressed) === JSON.stringify(['bw', 'kse', 'names']), pressed);
+  const labels = await mp.$$eval('[data-topic="kse"], [data-topic="bw"]', bs => bs.map(b => b.firstChild.textContent));
+  check('Key side effects and US boxed warnings are separate buttons', JSON.stringify(labels) === '["Key side effects","US boxed warnings"]', labels);
+  await m.close();
   check('No page errors', !errors.length, errors.slice(0, 5));
 });
