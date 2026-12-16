@@ -78,7 +78,7 @@ small { color: var(--muted); font-weight: 500; }
 @media (max-width: 520px) {
   .themename { display: none; }
   .topbar { gap: 4px; padding-left: 8px; padding-right: 8px; }
-  .topbar nav button { padding: 6px 7px; font-size: .92rem; }
+  .topbar nav button { padding: 6px 5px; font-size: .92rem; }
 }
 
 /* ---------------------------------------------------------------- cards, chips, controls */

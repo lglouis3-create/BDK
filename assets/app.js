@@ -1159,7 +1159,10 @@
 
   // ====================================================================== navigation
   function setNav(view) {
-    document.querySelectorAll('.topbar nav [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === view));
+    document.querySelectorAll('.topbar nav [data-go]').forEach(b => {
+      b.classList.toggle('active', b.dataset.go === view);
+      if (b.dataset.go === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
   }
   // Screens. tab: the top-bar tab that stays highlighted ('' for quiz screens); wide: tables use an iPad's width;
   // draw(h, S): draws the screen again from its saved state h, with the paused/restored session S (see showScreen).
@@ -1229,7 +1232,7 @@
   }
   function dropTrailSessions() { for (const t of trail) if (t.session) { stopSession(t.session); t.session = null; t.nodes = null; } }
   function entryOfCurrent() {
-    const e = { here, y: window.scrollY, nav: document.querySelector('.topbar nav .active')?.dataset.go || '' };
+    const e = { here, y: window.scrollY };
     if (session && session.kind !== 'match') {
       e.session = session; e.active = active; e.at = Date.now();
       e.nodes = SESSION_SCREENS.has(here.v) || DONE_SCREENS.has(here.v) ? [...$app.childNodes] : null;
@@ -1246,14 +1249,15 @@
     try { history.pushState({ bdk: trail.length }, ''); } catch (err) { /* history unavailable */ }
   }
   function leaveCurrent() { pushEntry(entryOfCurrent()); }
-  // Starting a new session: older paused sessions are dropped, and the Study screen goes on the trail.
+  // Starting a new session: older paused sessions are dropped, and the Today or Practice screen goes on the trail.
   let restoring = false;   // drawing a screen again (Back, refresh): nothing new goes on the trail
   // The tab a session was started from (Today or Practice): its end screen offers the way back there.
   let startedFrom = 'today';
   const backHomeLabel = () => startedFrom === 'setup' ? 'Back to Practice' : 'Back to Today';
   const goBackHome = () => go(startedFrom);
   function startFresh() {
-    if (!restoring && (here.v === 'today' || here.v === 'setup')) startedFrom = here.v;
+    // a new start from Progress or a list page counts as Today; one from a score screen or Last look keeps its tab
+    if (!restoring && !SESSION_SCREENS.has(here.v) && !DONE_SCREENS.has(here.v) && here.v !== 'lastlook') startedFrom = here.v === 'setup' ? 'setup' : 'today';
     const pi = restoring ? -1 : pausedAt();
     if (pi >= 0 && (trail[pi].session.results || []).length
       && !confirm(`You have paused ${sessionName(trail[pi].session)} with ${trail[pi].session.results.length} answer${trail[pi].session.results.length === 1 ? '' : 's'}. Start this and end them? Your answers so far are saved.`)) return false;
@@ -1281,7 +1285,7 @@
     const keep = session && SESSION_SCREENS.has(here.v) ? entryOfCurrent() : null;
     while (trail.length > target + 1 && trail.length > 1) stopSession(trail.pop().session);
     const e = trail.pop();
-    if (e) restoreEntry(e); else { endSession(); viewSetup(); }
+    if (e) restoreEntry(e); else { endSession(); viewToday(); }
     if (keep) { trail.push(keep); try { history.pushState({ bdk: trail.length }, ''); } catch (err) { /* ignore */ } updateBack(); }
   });
   if (backBtn) backBtn.onclick = () => history.back();
@@ -1348,6 +1352,7 @@
       session: session && session.kind !== 'match' ? pack(session) : null,
       paused: pi >= 0 ? { here: pack(trail[pi].here), session: pack(trail[pi].session), y: trail[pi].y } : null,
       search: (document.querySelector('[data-q].search') || {}).value || '',
+      from: startedFrom,
     };
     try { sessionStorage.setItem(SPOT_KEY, JSON.stringify(spot)); } catch (e) { /* private mode: reload without restoring */ }
   }
@@ -1367,6 +1372,7 @@
         trail.push({ here: unpack(spot.paused.here), session: unpack(spot.paused.session), y: spot.paused.y, nodes: null, at: Date.now() });
       }
       const h = unpack(spot.here) || { v: 'today' };
+      if (spot.from === 'setup' || spot.from === 'today') startedFrom = spot.from;
       session = spot.session ? unpack(spot.session) : null;
       restoring = true;
       try { if (h.v === 'compare' && spot.compare) viewCompare(spot.compare); else showScreen(h); } finally { restoring = false; }
@@ -1531,7 +1537,7 @@
       if (b.dataset.bq === 'pdf') return go('browse', { quiz: QUIZZES.indexOf(cur.q), view: 'pdf' });
       const cards = coverCards(cur.q);
       const prevPages = settings.pages;
-      const declined = () => { if (here.v === 'today') { settings.pages = prevPages; saveSettings(); } };   // still on Study: nothing started
+      const declined = () => { if (here.v === 'today') { settings.pages = prevPages; saveSettings(); } };   // still on Today: nothing started
       settings.pages = cur.q.pages.slice();
       saveSettings();
       const mode = b.dataset.bq;
@@ -1575,7 +1581,7 @@
   const legend = () => `<div class="legend-row"><span><i class="sw seg-mastered"></i>Mastered (recall holds 7+ days)</span>
     <span><i class="sw seg-familiar"></i>Familiar (2+ days)</span><span><i class="sw seg-learning"></i>Learning</span><span><i class="sw seg-new"></i>Not studied</span></div>`;
 
-  // ====================================================================== Study view
+  // ====================================================================== Practice view (build your own session)
   // Today: the next quiz, today's plan, every question, Cram. Practice (viewSetup): build your own session.
   function viewToday() {
     setHere({ v: 'today' });
@@ -1601,7 +1607,7 @@
 
     $app.innerHTML = `
       <h1 class="h-study">Practice</h1>
-      <p class="sub">Build a session: what to study, what to practice, how. Today's plan and the quiz countdown are on Today.</p>
+      <p class="sub">Choose pages or a drug list, the question topics, and the mode. Today's plan and the quiz countdown are on Today.</p>
       <div class="builder">
       <div class="card">
         <h2><span class="stepnum">1</span>What to study</h2>
@@ -2207,7 +2213,7 @@
   function startCram(cards, quiz) {
     if (!startFresh()) return;
     const plan = cramPlan(cards, quiz ? myDate(quiz) : null);
-    if (!plan.cards.length) return go('setup');
+    if (!plan.cards.length) return goBackHome();
     const queue = plan.cards.map(c => {
       const look = stateOf(c) === 'new' || missedLast(c);
       return { c, phase: look ? 'look' : 'test', wins: 0, tests: 0, need: (look ? 1 : 0) + 2, hw: 0, looked: false };
@@ -2311,6 +2317,7 @@
   }
   // One page to read right before the quiz: the cards you missed, then the weakest of the rest.
   function viewLastLook(quiz, firstCards = []) {
+    if (!restoring && here.v === 'today') startedFrom = 'today';
     endSession();
     setHere({ v: 'lastlook', quiz, cards: firstCards });
     const pages = quiz ? quiz.pages : settings.pages;
@@ -2429,7 +2436,7 @@
   }
   let compareSel = [];
   // List and Compare are two views of the same thing (the drugs), so they share one tab and a switch.
-  const drugsSwitch = on => `<div class="seg drugsswitch" role="group" aria-label="Drugs: list or side by side"><button data-dsw="browse" aria-pressed="${on === 'browse'}">List</button><button data-dsw="compare" aria-pressed="${on === 'compare'}">Compare side by side</button></div>`;
+  const drugsSwitch = on => `<div class="seg drugsswitch" role="group" aria-label="Drugs: list or side by side"><button type="button" data-dsw="browse" aria-pressed="${on === 'browse'}">List</button><button type="button" data-dsw="compare" aria-pressed="${on === 'compare'}">Compare side by side</button></div>`;
   const wireDrugsSwitch = () => $app.querySelectorAll('[data-dsw]').forEach(b => b.onclick = () => { if (b.dataset.dsw !== here.v) go(b.dataset.dsw); });
   function viewCompare(refs) {
     setHere({ v: 'compare' });
@@ -2556,7 +2563,7 @@
     }
     if (confusions.length) tips.push({ text: `You have mixed up ${confusions.length} pair${confusions.length === 1 ? '' : 's'} of drugs. Comparing them side by side, then practicing their cards mixed together, trains you to tell them apart.`, act: 'confuse', label: 'Practice mixed-up drugs' });
     if (weakKind) tips.push({ text: `Lowest accuracy: ${KIND_LABEL[weakKind[0]]} (${pct(weakKind[1].r, weakKind[1].n)}% of ${weakKind[1].n} answers).`, act: 'kind:' + weakKind[0], label: `Practice ${KIND_LABEL[weakKind[0]]}` });
-    if (trouble.length) tips.push({ text: `${trouble.length} trouble card${trouble.length === 1 ? '' : 's'}: missed again and again. Open the drug in Compare to see what sets it apart, then relearn it.`, act: 'trouble', label: 'Learn trouble cards' });
+    if (trouble.length) tips.push({ text: `${trouble.length} trouble card${trouble.length === 1 ? '' : 's'}: missed again and again. Open the drug in Drugs → Compare side by side to see what sets it apart, then relearn it.`, act: 'trouble', label: 'Learn trouble cards' });
     if (!studied) tips.push({ text: 'No answers recorded on this device yet. Start with today\'s plan on Today.' });
 
     $app.innerHTML = `
@@ -2863,7 +2870,7 @@
     };
   }
 
-  // ---- Study step 1 block: pick a list, make or edit one, see it as a BDK page
+  // ---- Practice step 1 block: pick a list, make or edit one, see it as a BDK page
   function myListsHtml() {
     const lists = getLists();
     const l = activeList();

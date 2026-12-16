@@ -39,5 +39,26 @@ run('nav', async browser => {
   await p.click('.topbar nav [data-go="today"]');
   await p.click('[data-bq="last"]');
   check('Last look from Today keeps Today highlighted', (await activeTab(p)) === 'today');
+  const lastLabel = await p.$eval('[data-setup]', b => b.textContent.trim()).catch(() => '');
+  check('Last look from Today offers "Back to Today" (after a Practice session)', lastLabel === 'Back to Today', lastLabel);
+  check('The highlighted tab is marked for screen readers', (await p.$eval('.topbar nav [aria-current="page"]', b => b.dataset.go).catch(() => '')) === 'today');
+
+  // Back after a reload, with nothing on the trail, opens Today
+  await p.click('.topbar nav [data-go="progress"]');
+  await p.click('.topbar nav [data-go="browse"]');
+  await p.reload();
+  await p.waitForSelector('.topbar nav .active');
+  await p.goBack();
+  await p.waitForTimeout(300);
+  check('Back after a reload opens Today', (await activeTab(p)) === 'today', await activeTab(p));
+
+  // narrow phones (iPhone SE, 12/13 mini): the four tabs fit
+  for (const width of [375, 390]) {
+    await p.setViewportSize({ width, height: 800 });
+    for (const v of ['today', 'setup', 'browse', 'progress']) {
+      await p.click(`.topbar nav [data-go="${v}"]`);
+      check(`${width}px ${v}: no sideways scroll`, !(await overflow(p)), await p.evaluate(() => document.documentElement.scrollWidth));
+    }
+  }
   check('No page errors', !errors.length, errors.slice(0, 5));
 });
