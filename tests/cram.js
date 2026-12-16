@@ -4,7 +4,7 @@ const { QUIZ_DAY, check, open, run, overflow, answerRight } = require('./lib');
 const kindOf = async p => (await p.$('[data-opt]')) ? 'mc' : (await p.$('[data-copt]')) ? 'multi' : (await p.$('[data-input]')) ? 'written' : 'self';
 
 run('cram', async browser => {
-  const { page: p, errors } = await open(browser, { clock: QUIZ_DAY });
+  const { page: p, errors } = await open(browser, { clock: QUIZ_DAY, screen: 'today' });
   await p.waitForSelector('[data-bq="cram"]');
   check('Banner offers Cram on quiz day', true, (await p.textContent('.banner-title')).trim());
 
@@ -13,7 +13,7 @@ run('cram', async browser => {
   let guesses = 0, tests = 0, lastPct = 0, backward = false, guessGraded = false;
   // Cram has no time limit: it holds every card not yet known. The test answers 150 screens, then finishes.
   const total = +(await p.textContent('.qmeta span')).match(/of (\d+)/)[1];
-  const quizSet = await p.evaluate(() => window.__bdk.all().filter(c => [2, 3, 4, 5].includes(c.page.page) && ['names', 'class', 'rx', 'ind', 'safety', 'notes'].includes(c.topic)).length);
+  const quizSet = await p.evaluate(() => window.__bdk.all().filter(c => [2, 3, 4, 5].includes(c.page.page) && ['names', 'class', 'rx', 'ind', 'kse', 'bw', 'notes'].includes(c.topic)).length);
   check('Cram: holds every unknown card of the quiz (no time cut)', total === quizSet, { total, quizSet });
   const firstPages = [];
   for (let steps = 0; steps < 150; steps++) {
@@ -55,10 +55,10 @@ run('cram', async browser => {
     written: () => true,   // typed for short answers, checkboxes for lists, self-check for long ones; checked by `typed` below
   };
   for (const fmt of ['choice', 'selectall', 'written']) {
-    await p.click('.topbar nav [data-go="setup"]');
+    await p.click('.topbar nav [data-go="today"]');
     await p.click(`.banner [data-seg="cramFmt"] [data-val="${fmt}"]`);
     const pressed = await p.$$eval('[data-seg="cramFmt"] [aria-pressed="true"]', x => x.map(e => e.dataset.val));
-    check(`Cram ${fmt}: both choosers agree`, pressed.every(v => v === fmt), pressed);
+    check(`Cram ${fmt}: the chooser shows it`, pressed.every(v => v === fmt), pressed);
     await p.click('[data-bq="cram"]');
     const seen = new Set(); let ok = true, typed = 0;
     for (let i = 0; i < 30; i++) {

@@ -13,7 +13,7 @@ Focus by weekday: Mon code and performance · Tue questions and answers · Wed o
 - **Questions and answers:** run `tests/data.js`; then take 25 random cards from the next quiz's pages and compare each answer with the PDF page image (`pages/p<n>.webp`). Look for wrong answers, unclear or ambiguous questions, answer choices that give the answer away, and choices that are unfair (also true for the drug asked about).
 - **Organization:** the next-quiz banner is right for today's date (pages, date, lab-day logic); List, Compare and PDF pages match the PDF's sections and colors; Back returns to the right place.
 - **Progress and learning:** with a simulated study history (pin the clock, answer cards right and wrong over several days), check that the Progress tab's numbers add up (card states sum to the total; accuracy = right ÷ answered), that reviews come due on the expected days, that misses come back, and that the tips match the data. Compare the learning methods with current research on retrieval practice, spacing, interleaving and cramming; propose improvements with citations.
-- **Experience:** walk the main flows at 390 px width (Study → Learn, Test, Cram; Progress; List; Compare) in light, dark and blue. Note confusing wording, extra taps, and anything hard to read or tap.
+- **Experience:** walk the main flows at 390 px width (Today → plan, Cram; Practice → Learn, Test; Drugs → List, Compare; Progress) in light, dark and blue. Note confusing wording, extra taps, and anything hard to read or tap.
 
 ## 3. Act
 - **Fix now** (test, then `tools/bump-version.sh`, commit, push to `main`): bugs, errors, broken layout or links, failing tests, accessibility problems, and small wording or layout fixes that do not change how a feature works.

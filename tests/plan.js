@@ -19,7 +19,7 @@ async function walk(p, n) {
 }
 
 run('plan', async browser => {
-  const { page: p, errors } = await open(browser, { clock: QUIZ_DAY });
+  const { page: p, errors } = await open(browser, { clock: QUIZ_DAY, screen: 'today' });
   await p.waitForSelector('[data-plan]');
   check('Answer chooser sits with Today\'s plan', !!(await p.$('.banner [data-seg="cramFmt"]')));
 
@@ -30,21 +30,21 @@ run('plan', async browser => {
   check('Multiple choice: plan asks only multiple choice and checkboxes', !seen.written && !seen.self && (seen.mc || 0) > 0, seen);
 
   // ---- Written: typed answers appear in the plan's recall steps
-  await p.click('.topbar nav [data-go="setup"]');
+  await p.click('.topbar nav [data-go="today"]');
   await p.click('.banner [data-seg="cramFmt"] [data-val="written"]');
   await p.click('[data-plan]');
   seen = await walk(p, 60);
   check('Written: plan asks typed answers', (seen.written || 0) > 0, seen);
 
   // ---- Select ALL: only list answers
-  await p.click('.topbar nav [data-go="setup"]');
+  await p.click('.topbar nav [data-go="today"]');
   await p.click('.banner [data-seg="cramFmt"] [data-val="selectall"]');
   await p.click('[data-plan]');
   seen = await walk(p, 30);
   check('Select ALL: plan asks only checkbox questions', Object.keys(seen).every(k => k === 'multi') && seen.multi > 0, seen);
 
   // ---- parts of the plan
-  await p.click('.topbar nav [data-go="setup"]');
+  await p.click('.topbar nav [data-go="today"]');
   await p.click('.banner [data-seg="cramFmt"] [data-val="mixed"]');
   const before = await planText(p);
   const parts = await p.$$eval('[data-planpart]', x => x.map(e => e.dataset.planpart));

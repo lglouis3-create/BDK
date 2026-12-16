@@ -20,7 +20,7 @@ run('refresh', async browser => {
   await p.clock.setFixedTime(QUIZ_DAY);
   // pretend a newer version is published
   await p.route('**/version.json*', rt => rt.fulfill({ contentType: 'application/json', body: '{"v":"v99999"}' }));
-  await p.goto(BASE + '?debug'); await p.waitForSelector('[data-start]');
+  await p.goto(BASE + '?debug'); await p.click('.topbar nav [data-go="setup"]'); await p.waitForSelector('[data-start]');
   const res = { push: line => console.log(line) };
   const t = async (name, before, after, ok) => check(name, ok, { before, after });
   // 1. Test mode, unanswered question
@@ -37,7 +37,7 @@ run('refresh', async browser => {
   a = await state(p); await refresh(p); bb = await state(p);
   await t('learn unanswered', a, bb, a.prompt === bb.prompt && bb.here === 'learn' && a.head === bb.head);
   // 4. Cram mid-guess and mid-test
-  await p.click('.topbar nav [data-go="setup"]'); await p.click('[data-bq="cram"]');
+  await p.click('.topbar nav [data-go="today"]'); await p.click('[data-bq="cram"]');
   for (let i = 0; i < 6; i++) { await answerRight(p); await p.click('[data-next]'); }
   a = await state(p); await refresh(p); bb = await state(p);
   await t('cram unanswered', a, bb, a.prompt === bb.prompt && bb.here === 'cram');

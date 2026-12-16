@@ -5,9 +5,9 @@ const { check, open, run, answerRight } = require('./lib');
 const FINAL_EVE = new Date('2027-04-04T18:00:00-05:00');   // the day before the cumulative final (QUIZZES)
 
 run('cover', async browser => {
-  const { page: p, errors } = await open(browser, { clock: FINAL_EVE });
-  const want = await p.evaluate(() => window.__bdk.all().filter(c => ['names', 'class', 'rx', 'ind', 'safety', 'notes'].includes(c.topic)));
-  const kinds = await p.evaluate(() => [...new Set(window.__bdk.all().filter(c => ['safety', 'notes'].includes(c.topic)).map(c => c.k))]);
+  const { page: p, errors } = await open(browser, { clock: FINAL_EVE, screen: 'today' });
+  const want = await p.evaluate(() => window.__bdk.all().filter(c => ['names', 'class', 'rx', 'ind', 'kse', 'bw', 'notes'].includes(c.topic)));
+  const kinds = await p.evaluate(() => [...new Set(window.__bdk.all().filter(c => ['kse', 'bw', 'notes'].includes(c.topic)).map(c => c.k))]);
   const text = await p.textContent('.cover-text');
   check('Banner counts every question for the final', new RegExp(`Seen 0 of ${want.length} `).test(text), text);
   check('The set includes key side effects, boxed warnings and other notes', ['ek-kse', 'ek-bw', 'ek-notes'].every(k => kinds.includes(k)), kinds);
@@ -30,12 +30,12 @@ run('cover', async browser => {
     await answerRight(p);
     await p.keyboard.press('Enter');
   }
-  const order = ['names', 'class', 'rx', 'ind', 'safety', 'notes'];
+  const order = ['names', 'class', 'rx', 'ind', 'kse', 'bw', 'notes'];
   const sorted = seq.every((x, i) => i === 0 || x.pg > seq[i - 1].pg || (x.pg === seq[i - 1].pg && order.indexOf(x.topic) >= order.indexOf(seq[i - 1].topic)));
   check('Pass starts on page 2 and goes topic by topic', seq[0].pg === 2 && seq[0].topic === 'names' && sorted, seq.slice(0, 3));
   check('Every question asked as multiple choice or checkboxes by default', !(await p.$('[data-input]')) && !(await p.$('[data-reveal]')));
   await p.click('[data-quit]');
-  await p.click('.topbar nav [data-go="setup"]');
+  await p.click('.topbar nav [data-go="today"]');
   const after = await p.textContent('.cover-text');
   check('Seen counter rises by the questions answered', new RegExp(`Seen 40 of ${want.length} `).test(after), after);
   await p.click('.coverpages summary');

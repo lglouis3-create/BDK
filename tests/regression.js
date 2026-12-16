@@ -126,10 +126,12 @@ run('regression', async browser => {
   check('List: essential knowledge opens', (await page.$$('.detail .eksec')).length >= 2);
 
   // ---- Layout and themes
-  for (const v of ['setup', 'compare', 'progress', 'browse']) {
+  for (const v of ['today', 'setup', 'progress', 'browse']) {
     await page.click(`.topbar nav [data-go="${v}"]`);
     check(`${v}: no sideways scroll at phone width`, !(await overflow(page)));
   }
+  await page.click('[data-dsw="compare"]');
+  check('compare: no sideways scroll at phone width', !(await overflow(page)));
   const themes = [];
   for (let i = 0; i < 4; i++) { await page.click('[data-theme-toggle]'); themes.push(await page.evaluate(() => document.documentElement.dataset.theme)); }
   check('Themes cycle', new Set(themes).size >= 3, themes);
