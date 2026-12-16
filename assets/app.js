@@ -3,7 +3,7 @@
 
   // ====================================================================== constants
   // Must match version.json and the CACHE name in sw.js (tools/bump-version.sh updates all three).
-  const APP_VERSION = 'v26';
+  const APP_VERSION = 'v27';
   // Plain-language topics; each covers question kinds from the Quizlet decks.
   const TOPICS = [
   // `col` names the BDK table column (PDF p2-27 header row) the topic asks about; step 2 groups the chips by it.
