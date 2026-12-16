@@ -6,24 +6,32 @@
   const APP_VERSION = 'v26';
   // Plain-language topics; each covers question kinds from the Quizlet decks.
   const TOPICS = [
-    { id: 'names', label: 'Brand ↔ generic', kinds: ['brand', 'generic'] },
-    { id: 'class', label: 'Drug class', kinds: ['category', 'sa-category'] },
-    { id: 'ind', label: 'Indications', kinds: ['indication', 'sa-indication'] },
-    { id: 'rx', label: 'Rx / OTC / schedule', kinds: ['classification', 'sa-classification'] },
-    { id: 'safety', label: 'Side effects & boxed warnings', kinds: ['ek-kse', 'ek-bw'] },
-    { id: 'notes', label: 'Other notes', kinds: ['ek-notes'] },
-    { id: 'org', label: 'Organisms (ID pages)', kinds: ['organism', 'sa-organism'] },
-    { id: 'facts', label: 'One fact at a time', kinds: ['ek-which', 'ek-one'] },
+  // `col` names the BDK table column (PDF p2-27 header row) the topic asks about; step 2 groups the chips by it.
+    { id: 'names', label: 'Generic ↔ brand name', col: 'table', kinds: ['brand', 'generic'] },
+    { id: 'class', label: 'Pharmacologic category', col: 'table', kinds: ['category', 'sa-category'] },
+    { id: 'ind', label: 'Common indications', col: 'table', kinds: ['indication', 'sa-indication'] },
+    { id: 'rx', label: 'Classification (Rx / OTC / schedule)', col: 'table', kinds: ['classification', 'sa-classification'] },
+    { id: 'safety', label: 'Key side effects + US boxed warnings', col: 'ek', kinds: ['ek-kse', 'ek-bw'] },
+    { id: 'notes', label: 'Other notes', col: 'ek', kinds: ['ek-notes'] },
+    { id: 'org', label: 'Organisms (ID pages)', col: 'org', kinds: ['organism', 'sa-organism'] },
+    { id: 'facts', label: 'One fact at a time', col: 'ek', kinds: ['ek-which', 'ek-one'] },
+  ];
+  // Step 2 shows the chips in the PDF's column order: category, generic/brand, classification, indications.
+  const TOPIC_GROUPS = [
+    { col: 'table', label: 'BDK table columns', ids: ['class', 'names', 'rx', 'ind'] },
+    { col: 'ek', label: 'Essential Knowledge column', ids: ['safety', 'notes', 'facts'],
+      note: 'Key side effects + US boxed warnings and Other notes ask for a drug\'s whole list. One fact at a time asks each item on its own: which drug has it, or which item belongs to a drug.' },
+    { col: 'org', label: 'Infectious disease pages', ids: ['org'] },
   ];
   // What preparing for a quiz covers: the quiz question types plus essential knowledge
   // (key side effects with boxed warnings, and other notes). The single-fact questions stay optional.
   const COVER_TOPICS = ['names', 'class', 'rx', 'ind', 'safety', 'notes'];
+  // Index 0 is the default for new students; index 1 (Everything) is used by the tests.
   const TOPIC_PRESETS = [
-    { label: 'BDK quiz questions', topics: ['names', 'class', 'ind', 'rx'], hint: 'The five question types on the BDK quiz schedule: brand, generic, category, indication, classification.' },
-    { label: 'Everything', topics: TOPICS.map(t => t.id) },
-    { label: 'Safety only', topics: ['safety', 'notes', 'facts'] },
-    { label: 'Quiz prep (questions + essential knowledge)', topics: COVER_TOPICS.slice(), hint: 'Brand, generic, class, classification and indications, plus key side effects, boxed warnings and other notes.' },
-    { label: 'One fact at a time', topics: ['facts'], hint: 'Each side effect, boxed warning and other note on its own: which drug has it, or which item belongs to a drug.' },
+    { label: 'Quiz questions', topics: ['names', 'class', 'ind', 'rx'], hint: 'The five question types on the BDK quiz schedule, the first five columns of the table: pharmacologic category, generic name, brand name, classification, common indications.' },
+    { label: 'Everything', topics: TOPICS.map(t => t.id), hint: 'Every column, One fact at a time, and organisms on the infectious disease pages.' },
+    { label: 'Essential Knowledge', topics: ['safety', 'notes', 'facts'], hint: 'The Essential Knowledge column: key side effects, US boxed warnings and other notes, as whole lists and one fact at a time.' },
+    { label: 'Whole table', topics: COVER_TOPICS.slice(), hint: 'All six columns: the quiz question types plus essential knowledge as whole lists. "Every question" on Today uses this set.' },
   ];
   const KIND_LABEL = {
     brand: 'Brand name', generic: 'Generic name', category: 'Drug class', classification: 'Rx / OTC / schedule',
@@ -1627,8 +1635,10 @@
 
       <div class="card" data-topics-card>
         <h2><span class="stepnum">2</span>What to practice</h2>
-        <div class="row">${TOPIC_PRESETS.map((p, i) => `<button class="linkbtn preset" data-preset="${i}">${esc(p.label)}</button>`).join('')}</div>
-        <div class="row" style="margin-top:6px">${TOPICS.map(t => `<button class="chip" data-topic="${t.id}" aria-pressed="${settings.topics.includes(t.id)}">${esc(t.label)}<span class="count" data-tcount="${t.id}"></span></button>`).join('')}</div>
+        <div class="row presetrow"><span class="note">Quick picks:</span>${TOPIC_PRESETS.map((p, i) => `<button class="linkbtn preset" data-preset="${i}">${esc(p.label)}</button>`).join('')}</div>
+        ${TOPIC_GROUPS.map(g => `<div class="topicgroup" data-tgroup="${g.col}"><p class="term-label">${esc(g.label)}</p>
+          <div class="row">${g.ids.map(id => TOPICS.find(t => t.id === id)).map(t => `<button class="chip" data-topic="${t.id}" aria-pressed="${settings.topics.includes(t.id)}">${esc(t.label)}<span class="count" data-tcount="${t.id}"></span></button>`).join('')}</div>
+          ${g.note ? `<p class="note">${esc(g.note)}</p>` : ''}</div>`).join('')}
         <label class="check" style="margin-top:10px"><input type="checkbox" data-selectall ${settings.selectAll ? 'checked' : ''}>
           Include “Select ALL drugs with…” questions</label>
         <p class="note" data-topic-hint></p>
@@ -1687,6 +1697,9 @@
         el.textContent = n;
         el.closest('.chip').classList.toggle('empty', !n);
       }
+      // the organisms group only appears when an infectious disease page is chosen
+      const orgN = inPages.filter(c => c.topic === 'org').length;
+      $app.querySelector('[data-tgroup="org"]').hidden = !orgN;
       for (const f of FILTERS) $app.querySelector(`[data-fcount="${f.id}"]`).textContent = ` ${pool(f.id).length}`;
       const preset = TOPIC_PRESETS.find(p => p.topics.length === settings.topics.length && p.topics.every(t => settings.topics.includes(t)));
       $app.querySelector('[data-topic-hint]').textContent = preset && preset.hint ? preset.hint : '';
