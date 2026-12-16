@@ -20,7 +20,7 @@
   const TOPIC_GROUPS = [
     { col: 'table', label: 'BDK table columns', ids: ['class', 'names', 'rx', 'ind'] },
     { col: 'ek', label: 'Essential Knowledge column', ids: ['safety', 'notes', 'facts'],
-      note: 'Key side effects + US boxed warnings and Other notes ask for a drug\'s whole list. One fact at a time asks each item on its own: which drug has it, or which item belongs to a drug.' },
+      note: 'Key side effects + US boxed warnings and Other notes name the drug and ask for what its cell says. One fact at a time goes the other way: it names one item and asks which drug has it (or names a drug and asks you to pick its one side effect or boxed warning).' },
     { col: 'org', label: 'Infectious disease pages', ids: ['org'] },
   ];
   // What preparing for a quiz covers: the quiz question types plus essential knowledge
@@ -30,8 +30,8 @@
   const TOPIC_PRESETS = [
     { label: 'Quiz questions', topics: ['names', 'class', 'ind', 'rx'], hint: 'The five question types on the BDK quiz schedule, the first five columns of the table: pharmacologic category, generic name, brand name, classification, common indications.' },
     { label: 'Everything', topics: TOPICS.map(t => t.id), hint: 'Every column, One fact at a time, and organisms on the infectious disease pages.' },
-    { label: 'Essential Knowledge', topics: ['safety', 'notes', 'facts'], hint: 'The Essential Knowledge column: key side effects, US boxed warnings and other notes, as whole lists and one fact at a time.' },
-    { label: 'Whole table', topics: COVER_TOPICS.slice(), hint: 'All six columns: the quiz question types plus essential knowledge as whole lists. "Every question" on Today uses this set.' },
+    { label: 'Essential Knowledge', topics: ['safety', 'notes', 'facts'], hint: 'The Essential Knowledge column: key side effects, US boxed warnings and other notes, asked from the drug to its cell and from one item to its drug.' },
+    { label: 'Whole table', topics: COVER_TOPICS.slice(), hint: 'All six columns, each asked from the drug: the quiz question types plus essential knowledge. "Every question" on Today uses this set.' },
   ];
   const KIND_LABEL = {
     brand: 'Brand name', generic: 'Generic name', category: 'Drug class', classification: 'Rx / OTC / schedule',
