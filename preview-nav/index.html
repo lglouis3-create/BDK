@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Preview · BDK Quiz</title>
+  <meta name="description" content="Study the 2026-2027 Basic Drug Knowledge list page by page: Learn mode, practice tests, flashcards, and progress tracking.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234255ff'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3EBDK%3C/text%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="../assets/icon-192.png">
+  <script>
+    // Apply the saved theme before first paint.
+    (function () {
+      var t = 'auto';
+      try { t = JSON.parse(localStorage.getItem('bdk2-navpreview:theme')) || 'auto'; } catch (e) {}
+      if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'blue' : 'light';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div style="background:#ffe08a;color:#222;padding:8px 16px;font:600 14px/1.4 system-ui,sans-serif;text-align:center">Preview (706766e) · new tabs: Today, Practice, Drugs, Progress. Progress here is separate from the live site. <a href="../" style="color:#222">Open the live site</a></div>
+  <header class="topbar">
+    <button class="backbtn" data-back type="button" hidden aria-label="Back to the previous screen">‹ Back</button>
+    <button class="brand" data-go="today" type="button">BDK</button>
+    <nav>
+      <button data-go="today" type="button">Today</button>
+      <button data-go="setup" type="button">Practice</button>
+      <button data-go="browse" type="button">Drugs</button>
+      <button data-go="progress" type="button">Progress</button>
+    </nav>
+    <button class="themebtn" data-theme-toggle type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg><span class="themename" data-theme-name>Auto</span></button>
+  </header>
+  <div class="trailbar" data-trailbar hidden></div>
+
+  <main id="app">
+    <p class="loading">Loading drug list…</p>
+  </main>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
