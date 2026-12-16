@@ -106,7 +106,7 @@ run('lists', async browser => {
   await p.click('[data-editlist]');
   check('Course list editor shows its source', /Source: APC III Week 11/.test(await p.textContent('#app')));
   await p.click('[data-delete-list]');
-  await p.reload(); await p.waitForSelector('[data-start]');
+  await p.reload(); await p.waitForSelector('.banner');
   const again = await p.evaluate(() => (JSON.parse(localStorage.getItem('bdk2:lists')) || []).some(l => l.id === 'osce-fall-2026'));
   check('A deleted course list is not added again', !again);
   check('No page errors', !errors.length, errors.slice(0, 5));

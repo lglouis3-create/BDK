@@ -15,8 +15,8 @@ function check(name, ok, detail = '') {
   if (!ok) failures++;
   return ok;
 }
-// Opens the site at phone width; collects page errors. Options: clock (Date), theme, debug (default true).
-async function open(browser, { clock, theme, debug = true, viewport = { width: 390, height: 844 }, context = {} } = {}) {
+// Opens the site at phone width; collects page errors. Options: clock (Date), theme, debug (default true), screen ('setup' = Practice, default; 'today').
+async function open(browser, { clock, theme, debug = true, viewport = { width: 390, height: 844 }, context = {}, screen = 'setup' } = {}) {
   const ctx = await browser.newContext({ viewport, timezoneId: 'America/Chicago', ...context });
   const page = await ctx.newPage();
   const errors = [];
@@ -26,7 +26,9 @@ async function open(browser, { clock, theme, debug = true, viewport = { width: 3
   if (clock) await page.clock.setFixedTime(clock);
   if (theme) await page.addInitScript(t => localStorage.setItem('bdk2:theme', JSON.stringify(t)), theme);
   await page.goto(BASE + (debug ? '?debug' : ''));
-  await page.waitForSelector('[data-start]');
+  await page.waitForSelector('.banner, [data-start]');
+  // the site opens on Today; most tests start on Practice (the session builder), pass screen: 'today' to stay
+  if (screen === 'setup') { await page.click('.topbar nav [data-go="setup"]'); await page.waitForSelector('[data-start]'); }
   return { ctx, page, errors };
 }
 async function run(name, fn) {

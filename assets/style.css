@@ -203,7 +203,7 @@ kbd { font: inherit; font-size: .72rem; border: 1px solid var(--border); border-
 /* learn + scroll */
 .learnhead { margin-bottom: 14px; }
 .learnbar .stack { height: 10px; margin: 6px 0 6px; }
-.scrollhead { position: sticky; top: 49px; z-index: 6; background: var(--bg); padding: 8px 0 10px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
+.scrollhead { position: sticky; top: 60px; z-index: 6; background: var(--bg); padding: 8px 0 10px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
 .scrollhead .progress { margin: 6px 0 0; }
 .feed { list-style: none; padding: 0; margin: 0; counter-reset: q; }
 .feed-item { scroll-margin-top: 150px; border-left: 4px solid var(--border); }
@@ -413,8 +413,8 @@ tr[data-i] { cursor: pointer; }
 
 /* Back: the button takes the logo's place; the bar returns to a paused session from any other screen */
 .backbtn { border: 0; background: var(--accent-soft); color: var(--accent); font-weight: 800; border-radius: 8px; padding: 4px 8px; font-size: .9rem; white-space: nowrap; }
-.trailbar { position: sticky; top: 57px; z-index: 9; max-width: 780px; margin: 0 auto; padding: 8px 16px; background: var(--bg); }
-.trailbar .primary { width: 100%; }
+.trailbar { position: sticky; top: 61px; z-index: 9; display: flex; justify-content: center; margin: 0 auto; padding: 8px 16px; background: var(--bg); }   /* spans the screen; its button keeps the reading width */
+.trailbar .primary { width: 100%; max-width: 748px; }
 /* items that belonged but were left unchecked */
 .missbox { border-color: var(--good); }
 .missbox .whyhead { color: var(--good); }
@@ -493,8 +493,6 @@ html { scroll-padding-bottom: 84px; }
 .chip { min-height: 40px; }
 .jump button.pchip { min-height: 40px; min-width: 40px; }
 details > summary { padding: 8px 0; }
-.trailbar { top: 61px; }
-.scrollhead { top: 60px; }
 /* tables use an iPad's width */
 @media screen { main.wide { max-width: min(1180px, 100%); } }
 /* Next / Continue stays in reach after an answer */
@@ -521,7 +519,14 @@ details > summary { padding: 8px 0; }
 }
 
 .qmeta { align-items: center; }
-/* the paused-session bar spans the screen; its button keeps the reading width */
-.trailbar { max-width: none; display: flex; justify-content: center; }
-.trailbar .primary { max-width: 748px; }
 @media (max-width: 600px) { .pagetable tr[data-ref] td:first-child .termlink { display: inline-flex; align-items: center; min-height: 40px; } }
+
+/* ---- navigation restructure: Today / Practice / Drugs / Progress ---- */
+.gopractice { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.gopractice h2 { margin: 0 0 2px; font-size: 1rem; }
+.gopractice .note { margin: 0; }
+.cramblock { margin-top: 12px; }
+.answerwith { margin-top: 12px; }
+.answerwith .bannerlabel { margin-top: 0; }
+.bannerlinks { margin-top: 8px; }
+.drugsswitch { margin: 6px 0 10px; max-width: 420px; }

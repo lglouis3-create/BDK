@@ -88,3 +88,10 @@ Newest entries at the bottom. One entry per run.
 ## 2026-12-16 — dates on every quiz chip (requested by Louis)
 - Louis: the weekly quiz buttons showed pages but no date (only Weeks 11, 12 and Final showed one). Each quiz chip in Study step 1 and in the List tab now shows its date, then its pages for weekly quizzes (e.g. "Mon, 1/4 · p2,3,4,5"); cumulative chips keep the date only.
 - Tests: NOT RUN (no Chromium download in this session); `node --check` passed. No test reads the chip text.
+
+## 2026-12-16 — navigation restructure (on branch `nav-restructure`, waiting for Louis)
+- Audit at phone width (390 px), before: the Study screen held the quiz dashboard and the session builder together, 95 controls over 4,674 px. It had three "Learn" starts, two "PDF pages" buttons and two "Answer with" choosers. List and Compare were separate tabs.
+- After: four tabs, **Today** (next quiz, Cram/Last look on quiz eve, Today's plan, one Answer-with chooser, every question, PDF pages link, Practice button), **Practice** (steps 1-3 only), **Drugs** (List and Compare behind one switch; term and list pages stay in this tab), **Progress**. The site opens on Today. A session's end screen returns to the tab it was started from.
+- Today's plan said "All done" when no new cards were due yet (new cards start 14 days before a quiz); it now says "Nothing due today" and names the day new cards start.
+- Code: screens are declared once in `VIEWS` (tab, wide layout, how to redraw), in place of the `showScreen` switch, the `go` map, the `WIDE` set and 15 `setNav` calls. Duplicate `.trailbar`/`.scrollhead` CSS rules merged into one each.
+- New `tests/nav.js` (14 checks). Tests that expected the builder on the first screen now open Practice (`open(..., { screen })` in `tests/lib.js`).

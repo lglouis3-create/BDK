@@ -106,7 +106,7 @@ run('ui', async browser => {
   // ---- touch screens: no hover outline left on an answer choice
   const t = await browser.newContext({ ...pw.devices['iPhone 13'], timezoneId: 'America/Chicago' });
   const tp = await t.newPage();
-  await tp.goto(p.url()); await tp.waitForSelector('[data-start]');
+  await tp.goto(p.url()); await tp.click('.topbar nav [data-go="setup"]'); await tp.waitForSelector('[data-start]');
   await tp.click('[data-seg="mode"] [data-val="mc"]'); await tp.tap('[data-start]');
   let same = true;
   for (let i = 0; i < 4 && await tp.$('[data-opt]'); i++) {

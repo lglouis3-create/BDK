@@ -13,7 +13,7 @@ async function openWith(browser, context, init) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(BASE + '?debug');
-  await page.waitForSelector('[data-start]');
+  await page.waitForSelector('.banner');
   return { ctx, page, errors };
 }
 const text = (page, sel) => page.$eval(sel, el => el.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
@@ -23,7 +23,7 @@ run('home', async browser => {
   {
     const { ctx, page, errors } = await openWith(browser, IPHONE);
     const study = await text(page, '[data-hs="study"]');
-    check('iPhone Safari: Study shows the Home Screen card', /add BDK to your Home Screen/.test(study), study.slice(0, 80));
+    check('iPhone Safari: Today shows the Home Screen card', /add BDK to your Home Screen/.test(study), study.slice(0, 80));
     check('iPhone Safari: the card names the 7-day rule with its source', /7 days/.test(study) && !!(await page.$('[data-hs="study"] a[href="https://webkit.org/tracking-prevention/"]')));
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-hs="study"] [data-hs-export]')]);
     check('iPhone Safari: Export progress on the card saves a progress file', /^bdk-progress-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
@@ -31,8 +31,8 @@ run('home', async browser => {
     await page.click('[data-hs="study"] [data-hs-dismiss]');
     check('iPhone Safari: Not now hides the card', !(await page.$('[data-hs="study"]')));
     await page.reload();
-    await page.waitForSelector('[data-start]');
-    check('iPhone Safari: the card stays hidden on Study after a reload', !(await page.$('[data-hs="study"]')));
+    await page.waitForSelector('.banner');
+    check('iPhone Safari: the card stays hidden on Today after a reload', !(await page.$('[data-hs="study"]')));
     await page.click('[data-go="progress"]');
     await page.waitForSelector('[data-export]');
     const prog = await text(page, '[data-hs="progress"]');

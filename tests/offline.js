@@ -43,8 +43,8 @@ run('offline', async browser => {
     const p = await ctx.newPage();
     const errors = []; p.on('pageerror', e => errors.push(e.message));
     await p.goto(BASE + '?debug');
-    await p.waitForSelector('[data-start]');
-    await p.click('[data-go="compare"]');
+    await p.waitForSelector('.banner');
+    await p.click('[data-go="browse"]'); await p.click('[data-dsw="compare"]');
     await p.waitForSelector('.pagepick');
     const want = await p.$$eval('.pagepick:not(.on)', bs => bs[bs.length - 1].dataset.pickpage);
     await p.click(`.pagepick[data-pickpage="${want}"]`);
@@ -60,8 +60,8 @@ run('offline', async browser => {
     const ok = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const q = await ok.newPage();
     await q.goto(BASE + '?debug');
-    await q.waitForSelector('[data-start]');
-    await q.click('[data-go="compare"]');
+    await q.waitForSelector('.banner');
+    await q.click('[data-go="browse"]'); await q.click('[data-dsw="compare"]');
     await q.waitForSelector('.pagepick');
     await q.click('.pagepick:not(.on)');
     check('no notice when saving works', !(await q.$('.savewarn')));
@@ -76,7 +76,7 @@ run('offline', async browser => {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   try {
     await p.goto(base + '?debug');
-    await p.waitForSelector('[data-start]');
+    await p.waitForSelector('.banner');
     // Another drill site's offline copy, and an old copy of this site, on the same origin.
     await p.evaluate(async () => {
       await (await caches.open('phar4342-drill-v1')).put('/Medicinal-chemistry/index.html', new Response('other site'));
@@ -93,18 +93,18 @@ run('offline', async browser => {
     check(`this site's current cache ${CURRENT} is there`, keys.includes(CURRENT), keys);
 
     await p.reload();
-    await p.waitForSelector('[data-start]');
+    await p.waitForSelector('.banner');
     check('the page is served by the service worker', await p.evaluate(() => !!navigator.serviceWorker.controller));
 
     mode = 'down';
     await p.reload();
-    await p.waitForSelector('[data-start]', { timeout: 10000 });
+    await p.waitForSelector('.banner', { timeout: 10000 });
     check('the site opens from the saved copy with the server down', !(await p.$('.warnbox:not(.savewarn)')));
 
     mode = 'slow';
     const t0 = Date.now();
     await p.reload({ waitUntil: 'commit', timeout: 30000 });
-    await p.waitForSelector('[data-start]', { timeout: 30000 });
+    await p.waitForSelector('.banner', { timeout: 30000 });
     const ms = Date.now() - t0;
     check('the site opens from the saved copy when the server is slow', ms < 15000, { ms, serverDelay: SLOW_MS });
     check('no page errors in the service worker checks', errors.length === 0, errors);

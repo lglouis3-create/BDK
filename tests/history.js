@@ -59,6 +59,7 @@ run('history', async browser => {
   const qErrors = []; q.on('pageerror', e => qErrors.push(e.message));
   await q.clock.setFixedTime(QUIZ_DAY);
   await q.goto(require('./lib').BASE + '?debug');
+  await q.click('.topbar nav [data-go="setup"]');
   await q.waitForSelector('[data-start]');
   await answerSome(q, 1);
   const saved = await q.evaluate(() => Object.keys((JSON.parse(localStorage.getItem('bdk2:progress') || '{}').cards) || {}).length);
