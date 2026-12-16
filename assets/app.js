@@ -3,7 +3,7 @@
 
   // ====================================================================== constants
   // Must match version.json and the CACHE name in sw.js (tools/bump-version.sh updates all three).
-  const APP_VERSION = 'v25';
+  const APP_VERSION = 'v26';
   // Plain-language topics; each covers question kinds from the Quizlet decks.
   const TOPICS = [
     { id: 'names', label: 'Brand ↔ generic', kinds: ['brand', 'generic'] },
@@ -1597,7 +1597,7 @@
         <div data-src-list ${settings.source === 'list' ? '' : 'hidden'}>${myListsHtml()}</div>
         <div data-src-pages ${settings.source === 'list' ? 'hidden' : ''}>
         <div class="row" style="margin-top:12px">${QUIZZES.map((q, i) => `<button class="chip${cur && cur.q === q ? ' next' : ''}${lastDay(q) < today() ? ' past' : ''}" data-quiz="${i}">
-          ${esc(q.label)} <span class="count">${q.pages.length > 6 ? fmtDay(q.start) : 'p' + q.pages.join(',')}</span></button>`).join('')}</div>
+          ${esc(q.label)} <span class="count">${fmtDay(q.start)}${q.pages.length > 6 ? '' : ' · p' + q.pages.join(',')}</span></button>`).join('')}</div>
         <div class="row spread" style="margin-top:10px"><span class="note">Or pick pages:</span>
           <div><button class="linkbtn" data-all>All</button><button class="linkbtn" data-none>None</button></div></div>
         ${groups.map(g => `<div class="group"><div class="group-label"><span class="pdot" style="--pc:${SYSTEM_COLOR[g.sys]}"></span>${esc(SYSTEM_NAME[g.sys])}</div><div class="row">${
@@ -2692,10 +2692,10 @@
     if (!QUIZZES[qi]) qi = -1;
     const view = store.get('listView', 'table');
     const shown = qi < 0 ? PAGES : [...QUIZZES[qi].pages].sort((a, b) => a - b).map(n => byPage[n]).filter(Boolean);
-    const quizChip = (i, label, pages) => `<button class="chip" data-listquiz="${i}" aria-pressed="${qi === i}">${esc(label)}${pages ? ` <span class="count">p${pages}</span>` : ''}</button>`;
+    const quizChip = (i, label, pages) => `<button class="chip" data-listquiz="${i}" aria-pressed="${qi === i}">${esc(label)}${pages ? ` <span class="count">${pages}</span>` : ''}</button>`;
     $app.innerHTML = `<h1>Drug list</h1>
       <p class="sub">${esc(DATA.edition)}, page by page. Pick a quiz to see only its pages.</p>
-      <div class="row listquiz">${quizChip(-1, 'All pages')}${QUIZZES.map((q, i) => quizChip(i, q.label + (q === (cur && cur.q) ? ' · next' : ''), q.pages.length > 6 ? '' : [...q.pages].sort((a, b) => a - b).join(', '))).join('')}</div>
+      <div class="row listquiz">${quizChip(-1, 'All pages')}${QUIZZES.map((q, i) => quizChip(i, q.label + (q === (cur && cur.q) ? ' · next' : ''), fmtDay(q.start) + (q.pages.length > 6 ? '' : ' · p' + [...q.pages].sort((a, b) => a - b).join(', ')))).join('')}</div>
       ${getLists().length ? `<div class="row listquiz"><span class="note">My drug lists:</span>${getLists().map(l => `<button class="chip" data-openlist="${l.id}">${esc(l.name)} <span class="count">${l.refs.length}</span></button>`).join('')}</div>` : ''}
       <div class="seg listview" data-listview><button data-val="table" aria-pressed="${view === 'table'}">Table</button><button data-val="pdf" aria-pressed="${view === 'pdf'}">PDF pages</button></div>
       <div class="jump">${shown.map(p => `<button type="button" class="pchip" data-jump="${p.page}" style="--pc:${p.color}" aria-label="Go to page ${p.page}">${p.page}</button>`).join('')}</div>

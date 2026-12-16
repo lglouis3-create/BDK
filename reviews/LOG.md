@@ -84,3 +84,7 @@ Newest entries at the bottom. One entry per run.
 ## 2026-12-16 — fresh publish (requested by Louis)
 - The GitHub Pages publish of the APC IV schedule (commit e273ea8) timed out on 12/13 and then sat queued through two restarts. Louis chose a fresh publish: the stuck run was cancelled and this commit starts a new one.
 - Also updated `CLAUDE.md` rule 4 to name the APC IV quiz sheet as the source of `QUIZZES`.
+
+## 2026-12-16 — dates on every quiz chip (requested by Louis)
+- Louis: the weekly quiz buttons showed pages but no date (only Weeks 11, 12 and Final showed one). Each quiz chip in Study step 1 and in the List tab now shows its date, then its pages for weekly quizzes (e.g. "Mon, 1/4 · p2,3,4,5"); cumulative chips keep the date only.
+- Tests: NOT RUN (no Chromium download in this session); `node --check` passed. No test reads the chip text.
