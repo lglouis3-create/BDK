@@ -12,7 +12,7 @@ A static GitHub Pages site (https://lglouis3-create.github.io/BDK/) for studying
 1. **Card content follows the BDK Quizlet Deck Spec, and the rule is "flag, don't decide."** Never change a card's question, answer, wording, abbreviation expansion or grouping on your own. Write the proposed change, with the PDF page and the evidence, in `reviews/OPEN_QUESTIONS.md` for Louis to decide.
 2. **Every number shown to the user must come from a named source** (a PDF page, a cited reference). No placeholder or inferred figures. Glossary definitions contain no figures at all.
 3. **Literal language** in user-facing text: no metaphors, no sentences about the writing itself.
-4. Quiz dates and pages in `QUIZZES` (app.js) come from the course syllabus; do not change them without Louis.
+4. Quiz dates and pages in `QUIZZES` (app.js) come from the course's quiz schedule (APC IV Spring 2027: the "Drug and Calculations Quizzes" sheet in Louis's Drive); do not change them without Louis.
 
 ## Making a change
 1. Run `tests/run-all.sh` (all must pass; a test that fails for a date reason is fixed in the test, not skipped).
